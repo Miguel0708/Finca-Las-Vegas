@@ -30,15 +30,17 @@ function respaldo(){
 }
 function state(){
  const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
- const d={users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
+ const d={lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
  for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
   const x=JSON.parse(json)
   d.keys.add(key)
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
+  if(x.events)d.events.unshift(...x.events)
+  if(x.lot)d.lots[x.lot.ref]=x.lot.qq
   if(x.event){const e=d.events.find(v=>v.key===x.event.key);if(e)Object.assign(e,x.event);else d.events.unshift(x.event)}
   if(x.cfg)d.cfg=x.cfg
   if(x.close)d.closes.unshift(x.close)
-  d.audit.unshift({time:String(time),actor,op,kind:x.event?x.event.type:'',target:x.event?x.event.id:x.users?x.users.map(u=>u.id).join(', '):'',key})
+  d.audit.unshift({time:String(time),actor,op,kind:x.event?x.event.type:'',target:x.events?x.events.map(e=>e.id).join(', '):x.lot?x.lot.ref:x.event?x.event.id:x.users?x.users.map(u=>u.id).join(', '):'',key})
  }
  return d
 }
@@ -80,6 +82,7 @@ function change(d,a,r){
    check(validDate(r.date)&&r.date<=now&&Date.parse(now)-Date.parse(r.date)<=30*86400000,'Fecha fuera de rango')
    check(Number.isInteger(r.q*4)&&typeof r.q==='number'&&r.q>0&&r.q<=1000)
    check(r.price===cfg.price,'Cambió la tarifa. Consulta al jefe antes de reenviar.')
+   check(!d.events.some(e=>e.daily&&e.id===a&&e.date===r.date),'El jefe ya registró tu jornada. Consulta el resumen.')
    e.q=r.q;e.date=r.date;e.price=cfg.price;e.c=Math.round(e.q*cfg.price);if(cfg.review)e.status='Pendiente'
   }else{
    e.note=trim(r.note)
@@ -92,6 +95,40 @@ function change(d,a,r){
   open(e.date);check(money(e.c));return {event:e}
  }
  check(admin,'Acceso denegado')
+ if(r.op==='archive'){
+  check(!d.users.some(u=>u.days)&&Array.isArray(r.rows)&&r.rows.length>0&&r.rows.length<=150,'Detalle ya importado o inválido')
+  let n=0
+  const users=r.rows.map(row=>{
+   check(Array.isArray(row)&&row.length===6)
+   const [name,b,c,h,persons,days]=row,history=[b,c,h]
+   check(Array.isArray(days)&&days.length===14&&[...history,...days].every(q=>typeof q==='number'&&Number.isInteger(q*4)&&q>=0&&q<1e6)&&days.reduce((a,b)=>a+b,0)===h&&Number.isInteger(persons)&&persons>=0)
+   const old=d.users.find(u=>u.name.toLowerCase()===trim(name).toLowerCase())
+   check(!old||old.id!=='jefe'&&(!old.history||JSON.stringify(old.history)===JSON.stringify(history)),'Revisa el historial de '+trim(name))
+   check(old||!d.users.some(u=>u.history),'Nombre sin coincidencia. Revisa '+trim(name)+' antes de importar.')
+   return {...(old?{id:old.id}:make(name,n++)),history,persons,days}
+  })
+  check(new Set(users.map(u=>u.id)).size===users.length&&new Set(r.rows.map(v=>v[0].trim().toLowerCase())).size===users.length,'Nombres repetidos')
+  return {users}
+ }
+ if(r.op==='daily'){
+  check(validDate(r.date)&&r.date<=now&&Array.isArray(r.list)&&r.list.length>0&&r.list.length<=100)
+  open(r.date)
+  check(r.price===cfg.price,'La tarifa cambió. Sincroniza primero.')
+  check(new Set(r.list.map(v=>v.id)).size===r.list.length)
+  const events=r.list.map(({id,q})=>{
+   const u=find(id)
+   check(u&&id!=='jefe'&&typeof q==='number'&&Number.isInteger(q*4)&&q>0&&q<=1000)
+   check(!d.events.some(e=>e.id===id&&e.date===r.date&&e.type==='Corte'&&e.status!=='Rechazado'),'Ya hay un corte de '+u.name+' en esta fecha. Revisa antes de guardar.')
+   const c=Math.round(q*cfg.price);check(money(c))
+   return {id,date:r.date,type:'Corte',key:r.key+'-'+id,q,c,price:cfg.price,note:'Registro del jefe',status:'Confirmado',daily:true}
+  })
+  return {events}
+ }
+ if(r.op==='oreado'){
+  check(/^lote[0-5]$/.test(r.ref)||validDate(r.ref)&&r.ref<=now)
+  check(typeof r.qq==='number'&&Number.isFinite(r.qq)&&r.qq>=0&&r.qq<=1e6)
+  return {lot:{ref:r.ref,qq:r.qq}}
+ }
  if(r.op==='batch'){
   check(Array.isArray(r.list)&&r.list.length>0&&r.list.length<=100)
   const users=r.list.map(v=>{const u=find(v.id);check(u&&u.id!=='jefe'&&!u.hash);return {...u,hash:proof(v.pass),rev:uuid(),temp:true,off:false}})
@@ -138,7 +175,7 @@ function change(d,a,r){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|cafe\d{3,8})$/.test(a))
  let u=d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
@@ -169,10 +206,10 @@ function api(r){
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:120,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
- const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target===a||['settings','close'].includes(x.op)))
+ const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
  return e?e.key+'|'+(e.op==='record'?e.kind:e.op):''
 }
 function doPost(e){

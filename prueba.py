@@ -49,6 +49,14 @@ with sync_playwright() as pw:
  a('tab=2;render()')
  send(a,'ingest('+json.dumps(json.dumps(data))+')')
  assert a('workers().length')==len(data)
+ if len(sys.argv)>2:
+  detail=Path(sys.argv[2]).read_text()
+  a('tab=5;render()')
+  send(a,'ingest('+json.dumps(detail)+')')
+  assert a("workers().length===51 && harvest().includes('3918.25') && harvest().includes('268323.75') && harvest().includes('709.50') && harvest().includes('3156.75') && harvest().includes('Sin dato')")
+  send(a,"send({op:'oreado',ref:'lote0',qq:10})")
+  assert a("harvest().includes('70.95')")
+  a('tab=2;render()')
  send(a,'batch()')
  pwd=a('document.querySelector("td:nth-child(3)").textContent')
  a('render()')
@@ -56,6 +64,13 @@ with sync_playwright() as pw:
  send(w,"user.value='cafe001';pass.value='"+pwd+"';enter(false)")
  send(w,"fresh.value='abcdefg123';renew()")
  assert w('db.users.length')==1
+ a("tab=5;render();dailyForm(day(new Date(Date.now()-108000000)));cafe001.value='1.25';cafe002.value='2.5';previewDay()")
+ r=send(a,'submitDay()')
+ assert a("db.events.length===2 && totals(db.events).gross===31875")
+ assert 'error' in json.loads(server.evaluate("r=>post(r)",r.replace(json.loads(r)['key'],'f'*32)))
+ send(w,'flush(true)')
+ assert w('db.events.length===1 && totals(db.events).gross===10625 && !db.users[1]')
+ if len(sys.argv)>2:assert w("individual(me).includes('169.75')")
  denied=w("JSON.stringify({id:db.id,token:db.token,key:key(),op:'toggle',target:db.id})")
  assert 'error' in json.loads(server.evaluate('r=>post(r)',denied))
  w("q.value=1.1;record('Corte')")
@@ -63,20 +78,20 @@ with sync_playwright() as pw:
  w("""q.value=3.25;record('Corte');receive(JSON.stringify({error:'offline',retry:true}))""")
  assert w('queued().length')==1
  r=send(w,'flush()')
- assert len(json.loads(server.evaluate('r=>post(r)',r))['events'])==1
+ assert len(json.loads(server.evaluate('r=>post(r)',r))['events'])==2
  send(w,"tab=1;render();amount.value=100;note.value='Prueba';record('Adelanto')")
  send(a,'flush(true)')
  send(a,'decide(1,true)')
  send(a,'decide(0,true)')
- assert a('totals(db.events).net')==27625
+ assert a('totals(db.events).net')==59500
  send(a,'decide(0,true)')
- assert a('totals(db.events).net')==17625
- send(a,"tab=4;render();closePeriod()")
+ assert a('totals(db.events).net')==49500
+ send(a,"tab=4;render();start.value=db.events[db.events.length-1].date;closePeriod()")
  send(w,'flush(true)')
- assert w('db.closes[0].lines[0].net')==17625
+ assert w('db.closes[0].lines[0].net')==28250
  assert w('document.body.scrollWidth')<=375
  send(a,"logout();user.value='Miguel R';pass.value='1234567890';enter(false)")
- assert a("boss() && db.closes[0].lines[0].net===17625")
+ assert a("boss() && db.closes[0].lines[0].net===28250")
  w("logout();pauseCloud();session.queue.push({id:'cafe001',key:key()});window.original=Phone.address();cloudUrl.value=original.replaceAll('aaaa','bbbb');replaceCloud()")
  assert w("!db&&!session.paused&&session.queue[0].origin===original&&Phone.address()!==original")
  send(w,"user.value='cafe001';pass.value='abcdefg123';enter(false)")

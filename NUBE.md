@@ -1,4 +1,13 @@
-# Guía de la nube · Finca Las Vegas 1.0.0
+# Guía de la nube · Finca Las Vegas 1.2.0
+
+## Actualización de cosecha 1.2.0
+
+1. En Google Sheets usa Finca → Respaldo ahora. Desde Extensiones → Apps Script reemplaza el código por [Finca.gs](Finca.gs), guarda y elige Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar. Mantén el mismo proyecto y URL. No repitas la activación.
+2. Actualiza los teléfonos sin desinstalar. Como jefe sincroniza y abre Cosecha. Importa una vez el archivo privado Cosecha120.json. Si ya tenías las fichas de la versión anterior, se completan por nombre e historial coincidente. Si hay discrepancias, revisa los nombres antes de repetir. No subas este archivo a GitHub. Si necesitas activar cuentas nuevas, utiliza Equipo.
+3. En Cosecha → Registrar jornada por trabajador selecciona la fecha y escribe las latas por persona en cuartos. Deja en blanco las demás. Verifica la tarifa actual antes de guardar, incluso para fechas anteriores. Necesitas internet. Las entradas del jefe quedan confirmadas. Si hay un corte pendiente del trabajador revísalo antes. No vuelvas a registrar jornadas ya incluidas en Hoja1, pues el archivo original carece de fechas exactas para ellas.
+4. El listado permite consultar el acumulado bruto y tocar un nombre para ver su ficha. Los totales originales de Hoja1 se mantienen aparte. El salario bruto incluye el historial a las tarifas originales y los nuevos cortes confirmados. Solo los movimientos nuevos afectan el saldo por pagar.
+5. Latas lavadas usa los seis pares de columnas originales y, en registros nuevos, una fila por fecha de corte. Es una estimación basada en las latas cortadas. Toca la cifra de QQ oreados para registrar el peso del lote. El rendimiento es latas divididas entre QQ y queda sin dato si no hay quintales. Los acumulados se actualizan al sincronizar.
+
 
 ## Parche incluido en 1.0.0
 
