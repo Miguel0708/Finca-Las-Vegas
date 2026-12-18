@@ -22,7 +22,7 @@ function localTeam(){
  if(confirm('Se importarán solo los nombres y acumulados de la versión anterior. Los movimientos y las contraseñas locales seguirán separados.'))ingest(JSON.stringify(a))
 }
 function team(){
- return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card(field('name','Nombre y apellido')+btn('Crear usuario y contraseña','issue(0)')+(db.imported?'':btn('Importar Cosecha.json','Phone.choose()',true)))+card('<h2>Equipo · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+(u.off?'Inactivo':'Activo')+historyBox(u)+btn('Generar clave y activar','issue('+(k+1)+')')+btn('Editar nombre','edit('+(k+1)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+(k+1)+')',true):'')+'</details>').join(''))
+ return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card(field('name','Nombre y apellido')+btn('Crear usuario y contraseña','issue(0)')+(db.imported?'':btn('Importar Cosecha130.json','Phone.choose()',true)))+card('<h2>Equipo · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+(u.off?'Inactivo':'Activo')+historyBox(u)+btn('Generar clave y activar','issue('+db.users.indexOf(u)+')')+btn('Editar nombre','edit('+db.users.indexOf(u)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+db.users.indexOf(u)+')',true):'')+'</details>').join(''))
 }
 function historyBox(u){if(!u.history)return '';let [a,b,c]=u.history;return '<p><b>Historial · '+qty(a+b+c)+' latas</b></p>Octubre · '+a+' × C$ 130<br>Noviembre · '+b+' × C$ 100<br>Sin fecha · '+c+' × C$ 85<aside>Pagos sin verificar. Excluido del saldo.</aside>'}
 function period(date,mode){
@@ -46,7 +46,7 @@ function feed(a){
 }
 function dashboard(){
  let u=boss()?db.users[selected]:me,a=rows(u&&u.id),t=totals(a)
- let html=boss()?'<select onchange="selected=Number(this.value);render()"><option value="-1">Toda la finca</option>'+workers().map((x,k)=>'<option value="'+(k+1)+'" '+(selected===k+1?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>':''
+ let html=boss()?'<select onchange="selected=Number(this.value);render()"><option value="-1">Toda la finca</option>'+workers().map((x,k)=>'<option value="'+db.users.indexOf(x)+'" '+(selected===db.users.indexOf(x)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>':''
  html+='<div class=hero><small>SALDO · NUEVOS REGISTROS</small><strong>'+cash(t.net)+'</strong>'+qty(t.q)+' latas confirmadas · '+cash(t.gross)+'</div>'
  html+=card('Adelantos entregados · '+cash(t.advance)+'<br>Descuentos · '+cash(t.discount)+'<br>Pagos · '+cash(t.paid))
  html+=card(['Hoy','Semana desde','Quincena desde'].map((l,m)=>{
@@ -54,14 +54,14 @@ function dashboard(){
  return '<small>'+l+' '+start+'</small><b>'+qty(v.q)+' latas · '+cash(v.gross)+'</b><progress max="'+Math.max(1,t.q)+'" value="'+v.q+'"></progress>'
  }).join('')+'<aside>Ganancia bruta aprobada · Semana desde el lunes · Quincenas del 1 al 15 y del 16 al cierre del mes.</aside>')
  if(u)html=individual(u)+html+(u.history?card(historyBox(u)):'')
- if(!u&&db.imported)html+=card('Historial importado · '+qty(sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
+ if(!u&&db.imported)html+=card('Historial importado · '+qty((db.priorOther||0)+sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
  if(!boss())html+=card(field('q','Latas de hoy · '+cash(db.price)+' por lata','number','','0.25')+'<nav>'+[0,.25,.5,.75].map(x=>btn(x.toFixed(2).slice(1),'fraction('+x+')',true)).join('')+'</nav>'+btn('Registrar corte',"record('Corte')"))
  else if(u)html+=card(field('amount','Importe en C$','number')+field('note','Motivo o referencia')+btn('Registrar pago entregado',"record('Pago')")+btn('Aplicar descuento',"record('Descuento')",true))
  return html+btn('Imprimir o guardar PDF','Phone.printPage()',true)+'<h2>Movimientos</h2>'+feed(a)
 }
 function fraction(x){$('q').value=(Math.floor(Number(val('q')))+x).toFixed(2)}
 let session=JSON.parse(Phone.cache())||{queue:[]},db=session.db,me,selected=-1,tab=0,pending=null,screen='login'
-const boss=()=>db.id==='jefe',workers=()=>db.users.slice(1),key=()=>random()+random()
+const boss=()=>db.id==='jefe',workers=()=>db.users.slice(1).filter(u=>!u.hidden).sort((a,b)=>(a.position??99999)-(b.position??99999)),key=()=>random()+random()
 const proof=(p,id)=>Phone.hash(p,'FincaLasVegas.1.'+id)
 const say=t=>$('status').textContent=t
 function save(){
@@ -99,7 +99,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.2.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.3.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -160,6 +160,13 @@ function renew(){
 function ingest(text){
  if(!boss())return
  try{let a=JSON.parse(text)
+ if(a.finca===130){
+  if(db.format!==130)return alert('Actualiza Finca.gs y sincroniza')
+  if(db.roster)return alert('Ya está instalado el equipo de Hoja1')
+  if(confirm('¿Eliminar la importación anterior del listado y sustituirla por '+a.rows.length+' fichas en orden de Hoja1? Las fichas históricas externas se archivan y desactivan. Se conservan los movimientos y las claves de los usuarios coincidentes.'))send({op:'replace',rows:a.rows,priorOther:a.priorOther,confirm:true})
+  return
+ }
+ if(db.format===130)return alert('Selecciona Cosecha130.json')
  if(a.finca===120){
   if(confirm('Importar '+a.rows.length+' fichas · '+qty(sum(a.rows,r=>r[1]+r[2]+r[3]))+' latas como historial sin volver a pagarlas'))send({op:'archive',rows:a.rows})
   return
@@ -235,11 +242,11 @@ function grid(head,data){
  return '<div class="scroll"><table><thead><tr>'+head.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+data.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 function harvest(){
- const list=workers().map(u=>({u,...progress(u)})).sort((a,b)=>b.all-a.all)
+ const list=workers().map(u=>({u,...progress(u)}))
  const archive=list.some(x=>x.u.days),t=totals(db.events)
- let html='<div class=hero><small>LATAS ACUM · COSECHA COMPLETA</small><strong>'+qty(sum(list,x=>x.all))+'</strong>'+cash(sum(list,x=>x.gross))+' · Bruto acumulado</div>'
- if(db.format!==120)html+=card('Actualiza la implementación de Finca.gs a 1.2.0 y sincroniza.')
- else html+=btn('Registrar jornada por trabajador','dailyForm()')+(archive?'':card('Para completar C52:Y56 importa el detalle privado una vez. Se conserva el historial coincidente.'+btn('Importar Cosecha120.json','Phone.choose()',true)))
+ let html='<div class=hero><small>LATAS ACUM · COSECHA COMPLETA</small><strong>'+qty(sum(list,x=>x.all)+(db.priorOther||0))+'</strong>'+cash(sum(list,x=>x.gross))+' · Bruto del equipo</div>'+ (db.priorOther?card('El acumulado incluye '+qty(db.priorOther)+' latas de períodos anteriores fuera del equipo actual.'):'')+''
+ if(db.format!==130)html+=card('Actualiza la implementación de Finca.gs a 1.3.0 y sincroniza.')
+ else html+=btn('Registrar jornada por trabajador','dailyForm()')+(db.roster?'':card('Selecciona Cosecha130.json para usar el orden de Hoja1.'+btn(db.imported?'Eliminar JSON anterior y reemplazar':'Importar Cosecha130.json','Phone.choose()',true)))
  html+=card('<h2>Por trabajador</h2><aside>Toca el nombre para consultar su ficha. Desliza para ver todas las columnas.</aside>'+grid(['Nombre','Hoja1','Nuevas','Acum.','Bruto acum.'],list.map(x=>['<button class=link onclick="selected='+db.users.indexOf(x.u)+';tab=0;render()">'+esc(x.u.name)+'</button>',qty(x.base),qty(x.current.q),qty(x.all),cash(x.gross)])))
  const base=sum(list,x=>x.base),days=columns.map((_,i)=>sum(list,x=>x.u.days?x.u.days[i]:0))
  const dates=[...new Set(db.events.filter(e=>e.q&&e.status==='Confirmado').map(e=>e.date))].sort().reverse()
@@ -268,7 +275,7 @@ function oreado(ref){
 function dailyForm(date=day()){
  screen='daily'
  const team=workers()
- show(btn('Volver a cosecha','render()',true)+card('<h2>Registrar jornada</h2><label>Fecha del corte<input id=workdate type=date value="'+date+'" max="'+day()+'" onchange="changeDay(this)"></label><p>'+cash(db.price)+' por lata · Se confirma al guardar.</p><aside>Deja en blanco a quien no cortó. Usa cuartos de lata. Las jornadas ya registradas quedan bloqueadas.</aside>')+
+ show(btn('Editar cantidades guardadas','tab=6;chooseWeek(\'date\',val(\'workdate\'))')+btn('Volver a cosecha','render()',true)+card('<h2>Registrar jornada</h2><label>Fecha del corte<input id=workdate type=date value="'+date+'" max="'+day()+'" onchange="changeDay(this)"></label><p>'+cash(db.price)+' por lata · Se confirma al guardar.</p><aside>Deja en blanco a quien no cortó. Usa cuartos de lata. Las jornadas ya registradas quedan bloqueadas.</aside>')+
  card(team.map(u=>{
  const a=rows(u.id).filter(e=>e.date===date&&e.q&&e.status!=='Rechazado')
  return '<div class=picker><label for="'+u.id+'">'+esc(u.name)+'<small>'+u.id+'</small></label>'+(a.length?'<b>'+qty(sum(a,e=>e.q))+' · '+(a.some(e=>e.status==='Pendiente')?'Revisar':'Guardado')+'</b>':'<input aria-label="Latas" id="'+u.id+'" type=number inputmode=decimal step="0.25" min="0" oninput="previewDay()" placeholder="0.00">')+'</div>'
@@ -290,10 +297,47 @@ function submitDay(){
  if(confirm(date+' · '+$('preview').textContent+' ¿Confirmar los cortes?'))send({op:'daily',date,list,price:db.price})
 }
 
+let weekStart='',weekMode='date'
+function shiftDate(s,n){return new Date(Date.parse(s)+86400000*n).toISOString().slice(0,10)}
+function chooseWeek(mode,start){
+ weekMode=mode
+ if(start)weekStart=period(start,1)
+ render()
+}
+function dayCell(u,i){
+ if(weekMode!=='date')return u.days?u.days[(weekMode==='one'?1:7)+i]:0
+ const date=shiftDate(weekStart,i)
+ return sum(rows(u.id).filter(e=>e.date===date&&e.type==='Corte'&&e.status==='Confirmado'),e=>e.q)
+}
+function weekly(){
+ if(!weekStart)weekStart=period(day(),1)
+ const dated=weekMode==='date',team=(boss()?workers():[me]).filter(u=>dated||u.days)
+ const days=['L','M','M','J','V','S'],total=days.map((_,i)=>sum(team,u=>dayCell(u,i)))
+ const data=team.map(u=>{
+  const values=days.map((_,i)=>dayCell(u,i))
+  return [esc(u.name),...values.map((q,i)=>boss()&&(!dated||shiftDate(weekStart,i)<=day())?btn(qty(q),'editCell('+db.users.indexOf(u)+','+i+')',true):qty(q)),qty(sum(values,n=>n))]
+ })
+ data.push(['Total',...total.map(qty),qty(sum(total,n=>n))])
+ return card('<h2>Semana de corte</h2><nav>'+[['date','Por fecha'],['one','Hoja1 · F–K'],['two','Hoja1 · M–R']].map(([mode,label])=>btn(label,"chooseWeek('"+mode+"')",weekMode!==mode)).join('')+'</nav>'+
+ (dated?'<label>Selecciona un día de la semana<input type=date value="'+weekStart+'" onchange="chooseWeek(\'date\',this.value)"></label><nav>'+btn('Anterior',"chooseWeek('date',shiftDate(weekStart,-7))",true)+btn('Hoy',"chooseWeek('date',day())",true)+btn('Siguiente',"chooseWeek('date',shiftDate(weekStart,7))",true)+'</nav>':'<p>Historial sin fecha · C$85 por lata</p>')+
+ (boss()?'<aside>Toca una cantidad para corregir el total diario. Desliza para ver el sábado y el total.</aside>':'')+
+ '<div class=week>'+grid(['Trabajador',...days.map((x,i)=>x+'<br>'+(dated?shiftDate(weekStart,i).slice(5):columns[(weekMode==='one'?1:7)+i])),'Total'],data)+'</div>')
+}
+function editCell(index,i){
+ const u=db.users[index],dated=weekMode==='date',date=shiftDate(weekStart,i),col=(weekMode==='one'?1:7)+i
+ const before=dayCell(u,i),e=rows(u.id).find(x=>x.date===date&&x.type==='Corte'&&x.status==='Confirmado')
+ const price=dated?(e?e.price:db.price):8500
+ const raw=prompt(u.name+' · '+(dated?date:'Hoja1 '+columns[col])+' · '+cash(price)+' por lata. Escribe el TOTAL del día.',qty(before))
+ if(raw===null||!raw.trim())return
+ const q=Number(raw.trim().replace(',','.'))
+ if(!Number.isInteger(q*4)||q<0||q>1000)return alert('Usa 0 o cuartos de lata.')
+ if(q!==before&&confirm(u.name+' · '+qty(before)+' → '+qty(q)+' latas · '+cash(Math.round(q*price))+' ¿Guardar?'))send({op:'correct',target:u.id,date:dated?date:null,col:dated?null:col,q,before,price})
+}
+
 function render(){
  screen='main'
- const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha']:['Resumen','Adelantos','Planillas']
- const body=boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
+ const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Semana']:['Resumen','Adelantos','Planillas','Semana']
+ const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
  show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){

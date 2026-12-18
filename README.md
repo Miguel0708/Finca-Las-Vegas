@@ -1,6 +1,6 @@
-# Finca Las Vegas · Android 1.2.0
+# Finca Las Vegas · Android 1.3.0
 
-[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.2.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
+[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.3.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
 
 Versión piloto para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
 

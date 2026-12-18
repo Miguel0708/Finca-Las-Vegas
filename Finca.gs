@@ -6,7 +6,7 @@ const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature
 const today=()=>Utilities.formatDate(new Date(),'America/Managua','yyyy-MM-dd')
 function check(ok,msg){if(!ok)throw new Error('!'+(msg||'Datos inválidos'))}
 function book(){return SpreadsheetApp.openById(props().getProperty('book'))}
-function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addToUi()}
 function instalar(){
  const ss=SpreadsheetApp.getActive(),p=props(),ui=SpreadsheetApp.getUi()
  if(!p.getProperty('book')){
@@ -35,6 +35,8 @@ function state(){
   const x=JSON.parse(json)
   d.keys.add(key)
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
+  if(x.roster){d.baseline=x.users.filter(u=>u.days).map(u=>u.days.slice(1,13));d.roster=true;d.priorOther=x.priorOther}
+  if(x.replaceKeys)d.events=d.events.filter(e=>!x.replaceKeys.includes(e.key))
   if(x.events)d.events.unshift(...x.events)
   if(x.lot)d.lots[x.lot.ref]=x.lot.qq
   if(x.event){const e=d.events.find(v=>v.key===x.event.key);if(e)Object.assign(e,x.event);else d.events.unshift(x.event)}
@@ -53,7 +55,7 @@ function informes(){
   sh.getRange(1,1,1,header.length).setBackground('#123c31').setFontColor('white').setFontWeight('bold')
   sh.setFrozenRows(1);sh.autoResizeColumns(1,header.length)
  }
- put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],d.users.map(u=>[u.id==='jefe'?adminLogin:u.id,u.id==='jefe'?adminLogin:u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
+ put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],ordered130(d).map(u=>[u.id==='jefe'?adminLogin:u.id,u.id==='jefe'?adminLogin:u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
  for(const t of ['Corte','Adelanto','Descuento','Pago'])put(t+'s',['Fecha','Usuario','Latas','C$ por lata','C$ importe','Estado','Motivo','Respuesta','Referencia'],d.events.filter(e=>e.type===t).map(e=>[e.date,e.id,e.q||'',e.price/100,e.c/100,e.status,e.note,e.reply||'',e.key]))
  put('Configuración',['C$ por lata','Mínimo C$','Máximo C$','Solicitudes','Revisión'],[[d.cfg.price/100,d.cfg.min/100,d.cfg.max/100,d.cfg.limit,d.cfg.review]])
  put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
@@ -95,6 +97,42 @@ function change(d,a,r){
   open(e.date);check(money(e.c));return {event:e}
  }
  check(admin,'Acceso denegado')
+ if(r.op==='replace'){
+  check(Array.isArray(r.rows)&&r.rows.length===43&&r.confirm===true,'Selecciona Cosecha130.json')
+  check(!d.roster,'El equipo de Hoja1 ya está instalado')
+  let n=0
+  const users=r.rows.map((row,i)=>{
+   check(Array.isArray(row)&&row.length===6)
+   const [name,b,c,h,persons,days]=row
+   check(Array.isArray(days)&&days.length===14&&[b,c,h,...days].every(q=>typeof q==='number'&&Number.isInteger(q*4)&&q>=0&&q<1e6)&&days.reduce((a,b)=>a+b,0)===h&&Number.isInteger(persons)&&persons>=0)
+   const old=d.users.find(u=>u.name.trim().toLowerCase()===trim(name).toLowerCase())
+   check(old?old.id!=='jefe':!d.users.some(u=>u.history),'Verifica el nombre antes de reemplazar: '+trim(name))
+   return {...(old?{id:old.id}:make(name,n++)),history:[b,c,h],persons,days,position:i,hidden:false}
+  })
+  check(new Set(users.map(u=>u.id)).size===43&&new Set(r.rows.map(v=>v[0].trim().toLowerCase())).size===43)
+  const extras=d.users.filter(u=>u.history&&!users.some(v=>v.id===u.id))
+  check(extras.every(u=>!u.history[2]),'Hay otra ficha con producción en Hoja1. Revisa los nombres.')
+  for(const u of extras)users.push({id:u.id,hidden:true,history:null,days:null,off:true,rev:uuid()})
+  check(typeof r.priorOther==='number'&&Number.isInteger(r.priorOther*4)&&r.priorOther>=0)
+  return {users,roster:true,priorOther:r.priorOther}
+ }
+ if(r.op==='correct'){
+  const u=find(r.target),q=r.q
+  check(u&&!u.hidden&&u.id!=='jefe'&&typeof q==='number'&&Number.isInteger(q*4)&&q>=0&&q<=1000,'Usa cuartos de lata')
+  if(Number.isInteger(r.col)){
+   check(u.days&&[1,2,3,4,5,6,7,8,9,10,11,12].includes(r.col)&&u.days[r.col]===r.before,'Dato cambiado. Sincroniza.')
+   const days=u.days.slice();days[r.col]=q
+   return {users:[{id:u.id,days,history:[u.history[0],u.history[1],days.reduce((a,b)=>a+b,0)]}],col:r.col,before:r.before}
+  }
+  check(validDate(r.date)&&r.date<=now,'Fecha inválida o futura');open(r.date)
+  const old=d.events.filter(e=>e.id===u.id&&e.date===r.date&&e.type==='Corte'&&e.status!=='Rechazado'&&e.status!=='Corregido')
+  check(old.every(e=>e.status==='Confirmado'),'Resuelve los cortes pendientes primero')
+  check(old.reduce((n,e)=>n+e.q,0)===r.before,'La cantidad cambió. Sincroniza.')
+  const price=old.length?old[0].price:cfg.price
+  check(old.every(e=>e.price===price)&&price===r.price,'Tarifas distintas. Revisa la jornada.')
+  const c=Math.round(q*price);check(!q||money(c))
+  return {replaceKeys:old.map(e=>e.key),before:r.before,event:{id:u.id,date:r.date,type:'Corte',key:r.key,q,c,price,note:'Total diario corregido',status:'Confirmado',daily:true}}
+ }
  if(r.op==='archive'){
   check(!d.users.some(u=>u.days)&&Array.isArray(r.rows)&&r.rows.length>0&&r.rows.length<=150,'Detalle ya importado o inválido')
   let n=0
@@ -117,7 +155,7 @@ function change(d,a,r){
   check(new Set(r.list.map(v=>v.id)).size===r.list.length)
   const events=r.list.map(({id,q})=>{
    const u=find(id)
-   check(u&&id!=='jefe'&&typeof q==='number'&&Number.isInteger(q*4)&&q>0&&q<=1000)
+   check(u&&!u.hidden&&id!=='jefe'&&typeof q==='number'&&Number.isInteger(q*4)&&q>0&&q<=1000)
    check(!d.events.some(e=>e.id===id&&e.date===r.date&&e.type==='Corte'&&e.status!=='Rechazado'),'Ya hay un corte de '+u.name+' en esta fecha. Revisa antes de guardar.')
    const c=Math.round(q*cfg.price);check(money(c))
    return {id,date:r.date,type:'Corte',key:r.key+'-'+id,q,c,price:cfg.price,note:'Registro del jefe',status:'Confirmado',daily:true}
@@ -131,7 +169,7 @@ function change(d,a,r){
  }
  if(r.op==='batch'){
   check(Array.isArray(r.list)&&r.list.length>0&&r.list.length<=100)
-  const users=r.list.map(v=>{const u=find(v.id);check(u&&u.id!=='jefe'&&!u.hash);return {...u,hash:proof(v.pass),rev:uuid(),temp:true,off:false}})
+  const users=r.list.map(v=>{const u=find(v.id);check(u&&u.id!=='jefe'&&!u.hidden&&!u.hash);return {...u,hash:proof(v.pass),rev:uuid(),temp:true,off:false}})
   return {users}
  }
  if(r.op==='import'){
@@ -146,7 +184,7 @@ function change(d,a,r){
   const u=old?{...old}:make(r.name,0)
   if(r.op==='edit')u.name=trim(r.name)
   check(!d.users.some(v=>v.id!==u.id&&v.name.toLowerCase()===u.name.toLowerCase()),'Nombre repetido')
-  if(r.op==='issue'){u.hash=proof(r.pass);u.off=false;u.temp=true;u.rev=uuid()}
+  check(!u.hidden);if(r.op==='issue'){u.hash=proof(r.pass);u.off=false;u.temp=true;u.rev=uuid()}
   if(r.op==='toggle'){check(u.hash);u.off=!u.off;u.rev=uuid()}
   return {users:[u]}
  }
@@ -175,7 +213,7 @@ function change(d,a,r){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|cafe\d{3,8})$/.test(a))
  let u=d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
@@ -206,7 +244,7 @@ function api(r){
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,format:120,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:130,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
  const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
@@ -222,4 +260,91 @@ function doPost(e){
  }catch(err){out={error:err.message.startsWith('!')?err.message.slice(1):'Servicio ocupado o sin configurar. Reintenta.',retry:!err.message.startsWith('!')}}
  finally{if(lock.hasLock())lock.releaseLock()}
  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
+}
+
+function ordered130(d){
+ return d.users.filter(u=>!u.hidden).sort((a,b)=>(a.id==='jefe'?-1:a.position??99999)-(b.id==='jefe'?-1:b.position??99999))
+}
+function date130(date,n){return new Date(Date.parse(date)+86400000*n).toISOString().slice(0,10)}
+function monday130(date){return date130(date,-((new Date(date).getUTCDay()+6)%7))}
+function vincular130(){
+ const ui=SpreadsheetApp.getUi(),answer=ui.prompt('Pega el enlace de Google Sheets del archivo 26-27',ui.ButtonSet.OK_CANCEL)
+ if(answer.getSelectedButton()!==ui.Button.OK)return
+ const match=answer.getResponseText().match(/\/spreadsheets\/d\/([\w-]+)/)
+ check(match&&match[1]!==props().getProperty('book'),'Enlace inválido')
+ const ss=SpreadsheetApp.openById(match[1]),d=state()
+ check(d.roster&&ss.getName()==='26-27'&&ss.getSheetByName('Hoja1'),'Importa Cosecha130.json y verifica el archivo')
+ check(!props().getProperty('source130')||props().getProperty('source130')===ss.getId(),'Ya existe otra vinculación')
+ if(ui.alert('¿Sincronizar las cantidades de Hoja1 y crear semanas en 26-27? Los editores podrán cambiar cortes.',ui.ButtonSet.YES_NO)!==ui.Button.YES)return
+ DriveApp.getFileById(ss.getId()).makeCopy('26-27 antes de sincronizar '+new Date().toISOString(),DriveApp.getFolderById(props().getProperty('folder')))
+ props().setProperty('source130',ss.getId())
+ sync130()
+ if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='sync130'))ScriptApp.newTrigger('sync130').timeBased().everyMinutes(5).create()
+ ui.alert('Vinculación lista')
+}
+function sync130(){
+ const lock=LockService.getScriptLock();lock.waitLock(25000)
+ try{
+  const p=props(),ss=SpreadsheetApp.openById(p.getProperty('source130')),d=state()
+  check(d.roster)
+  const users=ordered130(d).filter(u=>u.position!=null)
+  check(users.length===43)
+  const sheets=ss.getSheets(),weeks=new Set([monday130(today())])
+  for(const e of d.events)if(e.type==='Corte'&&e.status==='Confirmado')weeks.add(monday130(e.date))
+  for(const s of sheets)if(/^Semana \d{4}-\d\d-\d\d$/.test(s.getName())&&p.getProperty('grid'+s.getSheetId()))weeks.add(s.getName().slice(7))
+  const issues=[]
+  try{mirror130(ss.getSheetByName('Hoja1'),users,d,null)}catch(e){issues.push(e.message)}
+  for(const week of weeks){
+   let sh=ss.getSheetByName('Semana '+week)
+   if(!sh){
+    sh=ss.insertSheet('Semana '+week)
+    sh.getRange(1,1,1,9).setValues([['Usuario','Trabajador','L','M','M','J','V','S','Total']]).setBackground('#123c31').setFontColor('white')
+    sh.getRange(2,1,43,2).setValues(users.map(u=>[u.id,/^[=+@-]/.test(u.name)?"'"+u.name:u.name]))
+    sh.getRange(2,9,43,1).setFormulaR1C1('=SUM(RC[-6]:RC[-1])')
+    sh.setFrozenRows(1);sh.setFrozenColumns(2);sh.setColumnWidth(2,210)
+    p.setProperty('grid'+sh.getSheetId(),JSON.stringify(users.map(()=>Array(6).fill(0))))
+   }
+   try{mirror130(sh,users,d,week)}catch(e){issues.push(e.message)}
+  }
+  check(!issues.length,issues.join(' · '))
+ }finally{SpreadsheetApp.flush();lock.releaseLock()}
+}
+function mirror130(sh,users,d,week){
+ const first=week?2:8,range=sh.getRange(first,1,43,week?8:18),data=range.getValues(),formulas=range.getFormulas()
+ const p=props(),key='grid'+sh.getSheetId(),saved=p.getProperty(key)
+ check(saved||!week,'Ya existe una pestaña sin vincular. Revisa '+sh.getName())
+ const last=saved?JSON.parse(saved):d.baseline.map(row=>row.slice())
+ const pending=[],write=[],errors=[]
+ users.forEach((u,i)=>{
+  check(week?data[i][0]===u.id:String(data[i][2]).trim()===u.name,'Orden distinto en '+sh.getName()+' fila '+(first+i))
+  last[i].forEach((base,j)=>{
+   const col=week?3+j:6+j+(j>=6?1:0),raw=data[i][col-1],sheet=raw===''?0:raw
+   const date=week?date130(week,j):null
+   const events=week?d.events.filter(e=>e.id===u.id&&e.date===date&&e.type==='Corte'&&e.status==='Confirmado'):[]
+   const app=week?events.reduce((n,e)=>n+e.q,0):u.days[j+1]
+   if(sheet===app){last[i][j]=app;return}
+   const at=sh.getName()+' '+String.fromCharCode(64+col)+(first+i)
+   if(formulas[i][col-1]||sheet!==base&&app!==base){errors.push(at);return}
+   if(sheet===base)write.push({i,j,col,app,base})
+   else try{
+    const r={op:'correct',key:uuid(),target:u.id,q:sheet,before:app,date,col:week?null:j+1,price:events.length?events[0].price:d.cfg.price}
+    const x=change(d,'jefe',r)
+    if(x.users)Object.assign(u,x.users[0])
+    pending.push([new Date().toISOString(),'Sheets','correct',r.key,JSON.stringify(x)])
+    last[i][j]=sheet
+   }catch(err){errors.push(at+' '+err.message)}
+  })
+ })
+ if(pending.length){
+  const log=book().getSheetByName('Registro')
+  log.getRange(log.getLastRow()+1,1,pending.length,5).setValues(pending)
+ }
+ for(const w of write){
+  const cell=sh.getRange(first+w.i,w.col)
+  if((cell.getValue()||0)!==w.base||cell.getFormula())continue
+  cell.setValue(w.app);last[w.i][w.j]=w.app
+ }
+ SpreadsheetApp.flush()
+ p.setProperty(key,JSON.stringify(last))
+ check(!errors.length,'Revisa valores o conflicto en '+errors.join(', '))
 }

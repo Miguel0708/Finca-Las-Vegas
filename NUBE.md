@@ -1,28 +1,21 @@
-# Guía de la nube · Finca Las Vegas 1.2.0
+# Finca Las Vegas 1.3.0 · Semana y sincronización
 
-## Actualización de cosecha 1.2.0
+## Actualizar una finca existente
 
-1. En Google Sheets usa Finca → Respaldo ahora. Desde Extensiones → Apps Script reemplaza el código por [Finca.gs](Finca.gs), guarda y elige Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar. Mantén el mismo proyecto y URL. No repitas la activación.
-2. Actualiza los teléfonos sin desinstalar. Como jefe sincroniza y abre Cosecha. Importa una vez el archivo privado Cosecha120.json. Si ya tenías las fichas de la versión anterior, se completan por nombre e historial coincidente. Si hay discrepancias, revisa los nombres antes de repetir. No subas este archivo a GitHub. Si necesitas activar cuentas nuevas, utiliza Equipo.
-3. En Cosecha → Registrar jornada por trabajador selecciona la fecha y escribe las latas por persona en cuartos. Deja en blanco las demás. Verifica la tarifa actual antes de guardar, incluso para fechas anteriores. Necesitas internet. Las entradas del jefe quedan confirmadas. Si hay un corte pendiente del trabajador revísalo antes. No vuelvas a registrar jornadas ya incluidas en Hoja1, pues el archivo original carece de fechas exactas para ellas.
-4. El listado permite consultar el acumulado bruto y tocar un nombre para ver su ficha. Los totales originales de Hoja1 se mantienen aparte. El salario bruto incluye el historial a las tarifas originales y los nuevos cortes confirmados. Solo los movimientos nuevos afectan el saldo por pagar.
-5. Latas lavadas usa los seis pares de columnas originales y, en registros nuevos, una fila por fecha de corte. Es una estimación basada en las latas cortadas. Toca la cifra de QQ oreados para registrar el peso del lote. El rendimiento es latas divididas entre QQ y queda sin dato si no hay quintales. Los acumulados se actualizan al sincronizar.
+1. En la hoja privada de la base de datos, elige Finca → Respaldo ahora. Sincroniza los teléfonos. Guarda también una copia del libro 26-27. Limita los permisos de edición a personas autorizadas para modificar salarios.
+2. En Extensiones → Apps Script de la base, reemplaza el código por [Finca.gs](Finca.gs). Guarda. En Implementar → Gestionar implementaciones, edita la implementación existente, selecciona Nueva versión y pulsa Implementar. Conserva la URL /exec. No crees otro jefe.
+3. Instala el APK 1.3.0 sobre el anterior y sincroniza. Abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
+4. Recarga la hoja de la base y elige Finca → Vincular 26-27. Pega el enlace de la hoja nativa de Google Sheets llamada 26-27. Autoriza el acceso con la cuenta propietaria. Se genera una copia de ese libro y se programa una sincronización cada cinco minutos. No uses el archivo .xls. Si hay errores durante la vinculación corrige la causa y repite este paso para crear el activador.
+5. Para una actualización inmediata ejecuta Finca → Sincronizar 26-27 en la base y después Sincronizar ahora en el teléfono. Consulta Apps Script → Ejecuciones para ver los errores de sincronización automática.
 
+## Revisar una semana
 
-## Parche incluido en 1.0.0
+En Semana aparecen lunes, martes, miércoles, jueves, viernes y sábado. El jefe toca la celda y escribe el total correcto del día en cuartos de lata. Cero anula la cantidad. Se mantiene la tarifa anterior al corregir y se aplica la tarifa actual a entradas nuevas. Una corrección de varios cortes de igual tarifa deja un único total con rastro en Registro. No se admiten fechas futuras, períodos cerrados, pendientes ni tarifas mezcladas. Verifica el saldo después de cualquier corrección de una jornada ya pagada.
 
-Actualiza el APK sin desinstalar y entra con **Miguel R** y la contraseña que ya tenías. Si la cuenta ya está activa, omite la activación. El código interno de Android aumenta a 10001. No se crea otra cuenta.
-
-El APK funciona con el script anterior, que todavía acepta accesos de clientes antiguos. Para que la hoja Usuarios muestre el nuevo nombre y el servidor exija el nuevo usuario al iniciar sesión, sustituye el código de tu proyecto por Finca.gs actualizado. Guarda y selecciona Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar en la misma implementación. Conserva la URL. Usa Finca → Actualizar informes. El identificador interno jefe se mantiene en Registro y Auditoría. Las sesiones abiertas conservan su vigencia.
-
-## Pausar o cambiar la dirección en este teléfono
-
-Entra como jefe en Ajustes → Nube. Si la dirección anterior impide iniciar sesión, usa Nube debajo del formulario de acceso. Pausar nube detiene las siguientes consultas, los envíos automáticos y los avisos del teléfono. Una petición ya iniciada puede terminar. El servidor y los otros teléfonos siguen funcionando. Reanudar nube conserva la dirección anterior.
-
-Para reemplazarla abre Cambiar URL de la app web, pega la dirección completa de Apps Script terminada en /exec y pulsa Guardar URL y reanudar. Confirma el cambio y, si Android lo solicita, desbloquea el teléfono. Al cambiar de dirección vuelve a iniciar sesión. El formato se comprueba al guardar y el acceso se comprueba al iniciar sesión. Si falla, puedes corregir la dirección en la misma pantalla.
-
-Sincroniza antes de cambiar si es posible. Cada envío pendiente permanece asociado a la URL de origen. Para enviarlo vuelve a colocar esa URL y entra con la cuenta que lo registró. La opción no modifica nube.txt en GitHub ni migra los datos entre hojas.
-
+- Hoja1 F–K y M–R corresponden a los dos bloques históricos sin fecha. Solo se sincronizan esas cantidades de las filas 8 a 50. Se recalculan los acumulados históricos a C$85 sin convertirlos en pagos pendientes. No introduzcas de nuevo esas jornadas en las semanas con fecha.
+- Por fecha utiliza pestañas Semana AAAA-MM-DD con la fecha del lunes, dentro del mismo archivo 26-27. Edita solo C:H. Se crea la semana actual y las semanas que tienen cortes confirmados. Para una semana anterior sin pestaña, registra el primer corte en la app. El domingo queda fuera de la cuadrícula. La sincronización cubre las 43 fichas de Hoja1 y mantiene su orden original.
+- No cambies nombres, identificadores ni el orden de filas durante la vinculación. Solo introduce números, sin fórmulas. Borrar el contenido de una celda de corte equivale a cero. Si hay conflicto, ejecuta la sincronización manual para identificar la celda. Pon en Sheets la cantidad que muestra la app, sincroniza y luego aplica el valor deseado en un solo lugar.
+- Prueba una jornada de control y comprueba ambos sentidos antes de usar para pagos. El APK no puede publicar Apps Script por sí solo.
 ## 1. Preparar una vez en una computadora
 
 1. Abre con tu cuenta de propietario la hoja nueva y privada de la finca. En Compartir confirma que el acceso general sea Restringido y que solo haya administradores de confianza. Conserva aparte la hoja de cosecha original y el archivo de BrisaPOS.
@@ -47,7 +40,7 @@ La URL será pública. Cualquier persona podrá enviar peticiones y consumir cuo
 
 ## 4. Equipo, pagos y documentos
 
-En **Equipo** elige **Importar Cosecha.json** desde el teléfono del jefe o **Importar equipo anterior** si ya existe una base local con trabajadores. Elige un solo origen. La segunda opción requiere la contraseña local anterior. Revisa nombres y totales antes de aceptar. Se importan nombres y acumulados informativos. Los pagos, solicitudes, claves y demás movimientos de la versión local permanecen en la vista anterior. No pasan a la nube. Reconcílialos antes de empezar una nueva planilla. Nunca registres un pago dos veces.
+Para importar, sigue los pasos 3 a 5 del inicio de esta guía.
 
 Revisa las identidades antes de activar usuarios. Usa **Generar claves de cuentas nuevas** para crear hasta 100 claves temporales. Selecciona **Imprimir o guardar PDF → Guardar como PDF** y almacena el listado privado. Entrega a cada persona únicamente su propia clave. Al salir de esa pantalla no podrás volver a verlas. Para reemplazar una, abre la ficha y genera otra. Desactivar conserva el historial y bloquea las siguientes consultas del usuario.
 
