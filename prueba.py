@@ -71,16 +71,24 @@ with sync_playwright() as pw:
    send(a,"flush(true)")
    for i,n in enumerate(['70.50','70.50','513.25','107.25','2169.25','987.50']):
     a(f"tab=6;chooseWeek('date',db.calendar.starts[{i}])")
-    assert a("document.querySelector('.week tr:last-child td:nth-child(8)').textContent")==n
+    assert a(f"document.querySelectorAll('.sub14 b')[{i%2}].textContent.split(' ')[0]")==n
+   assert a("document.querySelector('.hero').textContent.includes('268323.75') && document.querySelector('.hero').textContent.includes('3156.75') && document.querySelectorAll('.picker14').length===43")
    a("chooseWeek('date',db.calendar.starts[4])")
   a("tab=6;chooseWeek('one');window.prompt=()=>'4.25'")
   send(a,'editCell(1,0)')
   assert a("db.users[1].days[1]===4.25")
+  a("window.prompt=()=>'2.75'")
+  send(a,'editCell(1,0,1)')
+  assert a("db.users[1].days[7]===2.75 && db.users[1].days[1]===4.25")
   a("window.prompt=()=>''")
  w=client()
  send(w,"user.value='cafe001';pass.value='"+pwd+"';enter(false)")
  send(w,"fresh.value='abcdefg123';renew()")
  assert w('db.users.length')==1
+ if len(sys.argv)>4:
+  w("tab=3;chooseWeek('date',db.calendar.starts[5])")
+  assert w("document.querySelectorAll('.picker14').length===1 && document.querySelectorAll('.days14 button').length===0 && document.querySelectorAll('.days14 div').length===12")
+  w("tab=0;render()")
  a("tab=5;render();dailyForm(day(new Date(Date.now()-108000000)));cafe001.value='1.25';cafe002.value='2.5';previewDay()")
  r=send(a,'submitDay()')
  assert a("db.events.length===2 && totals(db.events).gross===31875")
