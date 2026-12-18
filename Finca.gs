@@ -6,7 +6,7 @@ const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature
 const today=()=>Utilities.formatDate(new Date(),'America/Managua','yyyy-MM-dd')
 function check(ok,msg){if(!ok)throw new Error('!'+(msg||'Datos inválidos'))}
 function book(){return SpreadsheetApp.openById(props().getProperty('book'))}
-function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addItem('Leer Hoja1 sin escribir en 26-27','leer140').addItem('Fechas de cosecha','calendario131').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Activar lectura al editar 26-27','activar151').addItem('Sincronizar 26-27','sync130').addItem('Leer Hoja1 sin escribir en 26-27','leer140').addItem('Fechas de cosecha','calendario131').addToUi()}
 function instalar(){
  const ss=SpreadsheetApp.getActive(),p=props(),ui=SpreadsheetApp.getUi()
  if(!p.getProperty('book')){
@@ -283,11 +283,17 @@ function api(r){
    if(admin)sheetStatus+=' · '+err.message.slice(0,160)
   }
  }
- const v=x?state():d
+ const refresh=admin&&r.op==='sync'&&r.refreshSheet===true&&d.roster&&p.getProperty('source130')
+ if(refresh){
+  try{run150();sheetStatus='26-27 actualizado'}
+  catch(err){sheetStatus='Revisa 26-27 · '+err.message.slice(0,180)}
+ }
+ if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+p.getProperty('error151')
+ const v=x||refresh?state():d
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,format:130,datesEnabled:true,release:150,sheetStatus,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:130,datesEnabled:true,release:150,liveSheet:true,sheetStatus,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
  const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
@@ -329,7 +335,9 @@ function vincular130(){
 }
 function sync130(){
  const lock=LockService.getScriptLock();lock.waitLock(25000)
- try{run150()}finally{SpreadsheetApp.flush();lock.releaseLock()}
+ try{run150()}
+ catch(err){props().setProperty('error151',String(err.message).slice(0,180));throw err}
+ finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
 }
 // doPost ya tiene el bloqueo del script.
 function run150(){
@@ -375,6 +383,7 @@ function run150(){
    }
   }
   check(!issues.length,issues.join(' · '))
+  p.deleteProperty('error151')
 }
 function mirror130(sh,users,d,week,period=false){
  const legacy=week&&!period
@@ -556,4 +565,28 @@ function extras150(ss,d,start){
  }
  if(team.length!==n)p.setProperty(key,JSON.stringify(grid))
  if(team.length)mirror130(sh,team,d,start,true)
+}
+
+function activar151(){
+ const source=props().getProperty('source130')
+ check(source,'Primero vincula 26-27')
+ const ss=SpreadsheetApp.openById(source)
+ const triggers=ScriptApp.getProjectTriggers()
+ if(!triggers.some(t=>t.getHandlerFunction()==='editar151'&&t.getTriggerSourceId()===source)){
+  ScriptApp.newTrigger('editar151').forSpreadsheet(ss).onEdit().create()
+ }
+ if(!triggers.some(t=>t.getHandlerFunction()==='sync130'))ScriptApp.newTrigger('sync130').timeBased().everyMinutes(5).create()
+ SpreadsheetApp.getUi().alert('Lectura al editar activada en '+ss.getName())
+}
+function editar151(e){
+ if(!e||!e.range||e.source.getId()!==props().getProperty('source130'))return
+ const r=e.range,name=r.getSheet().getName()
+ const overlaps=(a,b)=>r.getColumn()<=b&&r.getLastColumn()>=a
+ if(/^Semana /.test(name)){
+  if(r.getLastRow()<2||r.getRow()>44||!overlaps(3,8))return
+ }else{
+  if(name!=='Hoja1'&&!/^(Quincena|Altas) /.test(name))return
+  if(r.getLastRow()<8||(!name.startsWith('Altas ')&&r.getRow()>50)||!(overlaps(6,11)||overlaps(13,18)))return
+ }
+ sync130()
 }

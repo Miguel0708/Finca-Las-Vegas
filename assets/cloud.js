@@ -146,12 +146,18 @@ function receive(raw){
  session.db=db=v;session.last=new Date().toLocaleString('es-NI');save();say('')
  me=db.users&&db.users.find(u=>u.id===db.id)
  if(db.temp){screen='password';show(card(field('fresh','Contraseña nueva · al menos 10 caracteres','password')+btn('Guardar clave','renew()')+btn('Salir','logout()',true)));return}
+ const expanded=[...document.querySelectorAll('.picker14[open]')].map(el=>el.dataset.worker)
+ const y=scrollY
  if(done)done(v);else render()
+ if(r.op==='sync'&&screen==='main'){
+  for(const el of document.querySelectorAll('.picker14'))if(expanded.includes(el.dataset.worker))el.open=true
+  scrollTo(0,y)
+ }
  if(v.sheetStatus)say(v.sheetStatus)
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.5.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.5.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -261,7 +267,7 @@ function flush(manual=false){
  if(session.paused||pending||!db||db.temp)return
  const r=queued().find(x=>!x.error)
  if(r)return send(r,()=>{session.queue=session.queue.filter(x=>x.key!==r.key);save();render();flush()},true)
- if(manual)send({op:'sync'})
+ if(manual)send({op:'sync',refreshSheet:boss()})
 }
 function discard(i){if(confirm('¿Descartar esta solicitud local rechazada?')){session.queue.splice(i,1);save();render()}}
 function report(content){screen='report';show(card(content)+btn('Imprimir o guardar PDF','Phone.printPage()')+btn('Volver','render()',true))}
@@ -410,7 +416,7 @@ function weekly(){
    return {q,c,cells}
   })
   if(!u&&!combined(pair).q)return ''
-  return '<details class=picker14><summary>'+ (u?esc(u.name):'Otros · histórico')+'<small>'+line(combined(pair))+'</small></summary>'+pair.map((t,j)=>'<p>'+label(j)+'<br><b>'+line(t)+'</b></p><div class=days14>'+t.cells+'</div>').join('')+'</details>'
+  return '<details class=picker14 data-worker="'+(u?u.id:'other')+'"><summary>'+ (u?esc(u.name):'Otros · histórico')+'<small>'+line(combined(pair))+'</small></summary>'+pair.map((t,j)=>'<p>'+label(j)+'<br><b>'+line(t)+'</b></p><div class=days14>'+t.cells+'</div>').join('')+'</details>'
  }
  const list=team.map(person).join('')+(boss()?person(null):'')
  const links=db.calendar?'<label>Quincenas del Excel<select onchange="if(this.value)chooseWeek(\'date\',this.value)"><option value="">Elegir período</option>'+db.calendar.starts.filter((_,i)=>i%2===0).map(s=>'<option value="'+s+'" '+(s===start?'selected':'')+'>'+s+' al '+shiftDate(s,12)+'</option>').join('')+'</select></label>':'<nav>'+btn('Por fecha',"chooseWeek(\'date\')",!dated)+btn('Hoja1',"chooseWeek(\'one\')",dated)+'</nav><aside>Configura los lunes de Hoja1 en Fechas de cosecha para consultar el Excel por fecha.</aside>'
@@ -438,9 +444,9 @@ function render(){
  show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
- if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]'))return
+ if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
  if(queued().some(x=>!x.error))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
 }
-setInterval(auto,120000);addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
+setInterval(auto,30000);addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
 if(db&&!db.temp&&Number(db.token.split('.')[0])>Date.now()){me=db.users.find(u=>u.id===db.id);render();auto()}else logout(true)

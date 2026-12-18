@@ -71,3 +71,16 @@ cells[7][12]=4.5
 ctx.extras150(ss,d,'2026-12-28')
 assert.equal(JSON.parse(logs.at(-1)[4]).event.q,4.5)
 console.log('OK reincorporación, recuento y sincronización de altas')
+props.source130='test'
+let edits=0
+ctx.sync130=()=>edits++
+function edit(name,row,col,last=col){
+ ctx.editar151({source:{getId:()=>props.source130},range:{getSheet:()=>({getName:()=>name}),getColumn:()=>col,getLastColumn:()=>last,getRow:()=>row,getLastRow:()=>row}})
+}
+for(let r=8;r<=50;r++)for(let c=6;c<=18;c++)edit('Hoja1',r,c)
+assert.equal(edits,516)
+edit('Hoja1',52,6);edit('Hoja1',8,21);edit('Otra',8,6)
+assert.equal(edits,516)
+edit('Hoja1',10,4,18);edit('Altas 2026-12-07',8,16);edit('Quincena 2026-12-21',8,6)
+assert.equal(edits,519)
+console.log('OK edición de 516 celdas, pegado, altas y quincenas')

@@ -1,4 +1,10 @@
-# Finca Las Vegas 1.5.0 · Semana y sincronización
+# Finca Las Vegas 1.5.1 · Semana y sincronización
+
+## Actualización desde 26-27
+
+Después de actualizar la implementación de Apps Script en la base, recarga la base y selecciona **Finca → Activar lectura al editar 26-27** una vez con la cuenta propietaria. Autoriza el activador. Este detecta las ediciones manuales y pegados en columnas de corte de Hoja1, Quincena, Altas y las semanas vinculadas. El activador periódico sigue como respaldo. Los cambios por fórmulas o API no disparan el evento de edición.
+
+La app consulta la base cada 30 segundos en la pantalla principal visible, incluso con fichas de Quincena abiertas. No interrumpe formularios con datos sin guardar. El botón Sincronizar ahora del jefe ejecuta la sincronización bidireccional del libro antes de actualizar la pantalla. Revisa los avisos de conflicto antes de pagar.
 
 ## Registro y recuento rápido
 
@@ -18,7 +24,7 @@ Pulsa Sincronizar ahora y abre Quincena. Selecciona cualquiera de las seis seman
 
 1. En la hoja privada de la base de datos, elige Finca → Respaldo ahora. Sincroniza los teléfonos. Guarda también una copia del libro 26-27. Limita los permisos de edición a personas autorizadas para modificar salarios.
 2. En Extensiones → Apps Script de la base, reemplaza el código por [Finca.gs](Finca.gs). Guarda. En Implementar → Gestionar implementaciones, edita la implementación existente, selecciona Nueva versión y pulsa Implementar. Conserva la URL /exec. No crees otro jefe.
-3. Instala el APK 1.5.0 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
+3. Instala el APK 1.5.1 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
 4. Si ya vinculaste el archivo y funciona el activador, pasa al punto 5. Recarga la hoja de la base y elige Finca → Vincular 26-27. Pega el enlace de la hoja nativa de Google Sheets llamada 26-27. Autoriza el acceso con la cuenta propietaria. Se genera una copia de ese libro y se programa una sincronización cada cinco minutos. No uses el archivo .xls. Si hay errores durante la vinculación corrige la causa y repite este paso para crear el activador.
 5. Para una actualización inmediata ejecuta Finca → Sincronizar 26-27 en la base y después Sincronizar ahora en el teléfono. Consulta Apps Script → Ejecuciones para ver los errores de sincronización automática.
 

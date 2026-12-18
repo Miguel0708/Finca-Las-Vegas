@@ -73,7 +73,13 @@ with sync_playwright() as pw:
     a(f"tab=6;chooseWeek('date',db.calendar.starts[{i}])")
     assert a(f"document.querySelectorAll('.sub14 b')[{i%2}].textContent.split(' ')[0]")==n
    assert a("document.querySelector('.hero').textContent.includes('268323.75') && document.querySelector('.hero').textContent.includes('3156.75') && document.querySelectorAll('.picker14').length===43")
-   a("chooseWeek('date',db.calendar.starts[4])")
+   a("chooseWeek('date',db.calendar.starts[4]);document.querySelector('.picker14').open=true")
+   a("Object.defineProperty(document,'hidden',{value:false,configurable:true});auto()")
+   assert a("pending?.r.op==='sync'")
+   a('v=>receive(v)',server.evaluate('r=>post(r)',a('sent')))
+   assert a("document.querySelector('.picker14').open")
+   assert json.loads(send(a,'flush(true)'))['refreshSheet']
+   assert a("document.querySelector('.picker14').open")
   a("tab=6;chooseWeek('one');window.prompt=()=>'4.25'")
   send(a,'editCell(1,0)')
   assert a("db.users[1].days[1]===4.25")
