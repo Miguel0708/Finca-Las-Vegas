@@ -1,5 +1,5 @@
 # Finca Las Vegas · 0.1
-[Descargar APK de prueba](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v0.1.1/FincaLasVegas.apk)
+[Descargar APK de prueba](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-0.1.1.apk)
 Prueba local para Android 8 o posterior con WebView actualizado. Usa un solo dispositivo de confianza. No usar para liquidar planilla real. Sin sincronización ni respaldo. Al desinstalar se pierden los datos. Firma de prueba.
 
 1. Crea una contraseña para jefe. Guárdala bien, no hay recuperación del jefe.
