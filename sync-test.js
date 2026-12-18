@@ -46,3 +46,28 @@ ctx.mirror130(sheet,users,d,'2026-12-28',true)
 assert.equal(grid[0][12],2.25)
 assert.equal(JSON.parse(logs.at(-1)[4]).event.date,'2027-01-02')
 console.log('OK ceros, lunes, quincena y cambio de año')
+const extra={id:'cafe080',name:'Prueba',hash:'hash',periods:['2026-12-14']}
+d.users.push(extra)
+const joined=ctx.change(d,'jefe',{op:'join',target:extra.id})
+Object.assign(extra,joined.users[0])
+assert.equal(extra.hash,'hash')
+assert.equal(extra.periods.join(','),'2026-12-14,2026-12-28')
+assert.throws(()=>ctx.change(d,users[0].id,{op:'join',target:extra.id}))
+assert.throws(()=>ctx.change(d,'jefe',{op:'fast',date:'2027-01-04',list:[{id:extra.id,before:4,q:2,price:8500}]}))
+const fast=ctx.change(d,'jefe',{op:'fast',date:'2027-01-04',key:'abc',list:[{id:extra.id,before:0,q:2.25,price:8500}]})
+d.events.push(...fast.events)
+let tab
+const cells=Array.from({length:10},()=>Array(21).fill(''))
+const ss={getSheetByName:()=>tab,insertSheet:name=>tab={
+ getName:()=>name,getSheetId:()=>200,getLastRow:()=>cells[7][0]?8:7,setFrozenRows(){},setColumnWidth(){},
+ getRange:(r,c,n=1,w=1)=>({
+ setValues(v){if(typeof r==='number')cells[r-1].splice(c-1,v[0].length,...v[0]);return this},setFormula(){},setBackground(){return this},setFontColor(){},
+ getValues:()=>cells.slice(r-1,r-1+n).map(row=>row.slice(c-1,c-1+w)),getFormulas:()=>[Array(w).fill('')],
+ getFormula:()=>'',getValue:()=>cells[r-1][c-1],setValue:q=>cells[r-1][c-1]=q
+ })}}
+ctx.extras150(ss,d,'2026-12-28')
+assert.equal(cells[7][12],2.25)
+cells[7][12]=4.5
+ctx.extras150(ss,d,'2026-12-28')
+assert.equal(JSON.parse(logs.at(-1)[4]).event.q,4.5)
+console.log('OK reincorporación, recuento y sincronización de altas')

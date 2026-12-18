@@ -1,4 +1,12 @@
-# Finca Las Vegas 1.4.1 · Semana y sincronización
+# Finca Las Vegas 1.5.0 · Semana y sincronización
+
+## Registro y recuento rápido
+
+Si ya usas 1.4.0 o 1.4.1 con 26-27 vinculado, respalda la base y actualiza la implementación existente de Apps Script como se indica abajo. Instala el APK y conserva la URL y la importación. Comprueba que Fechas de cosecha tenga los lunes correctos.
+
+En Equipo escribe el nombre y revisa las coincidencias. Agregar a esta quincena conserva la clave y reactiva la cuenta si estaba desactivada. Crear nuevo y agregar genera una clave temporal. La plantilla original mantiene sus 43 filas. El resto del personal se incorpora en Altas AAAA-MM-DD dentro del mismo archivo, con las cantidades en F a K y M a R. La app suma ambos grupos. La fila 52 original sigue sumando solo la plantilla. No reordenes las filas.
+
+En Quincena → Recuento rápido escribe el total diario por persona. Intro avanza. Vacío conserva la cantidad, 0 la borra. Guardar jornada envía el lote sin otra pregunta. Espera la respuesta antes de salir. El servidor intenta actualizar 26-27 al guardar. Si figura pendiente, el registro ya llegó a la base. No lo dupliques. El activador sync130 de cinco minutos reintenta y recoge ediciones de Sheets. Si persiste el aviso revisa Ejecuciones y los conflictos. Los cortes sujetos a aprobación se envían al aprobarlos.
 
 ## Mostrar las tres hojas por fecha
 
@@ -10,7 +18,7 @@ Pulsa Sincronizar ahora y abre Quincena. Selecciona cualquiera de las seis seman
 
 1. En la hoja privada de la base de datos, elige Finca → Respaldo ahora. Sincroniza los teléfonos. Guarda también una copia del libro 26-27. Limita los permisos de edición a personas autorizadas para modificar salarios.
 2. En Extensiones → Apps Script de la base, reemplaza el código por [Finca.gs](Finca.gs). Guarda. En Implementar → Gestionar implementaciones, edita la implementación existente, selecciona Nueva versión y pulsa Implementar. Conserva la URL /exec. No crees otro jefe.
-3. Instala el APK 1.4.1 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
+3. Instala el APK 1.5.0 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
 4. Si ya vinculaste el archivo y funciona el activador, pasa al punto 5. Recarga la hoja de la base y elige Finca → Vincular 26-27. Pega el enlace de la hoja nativa de Google Sheets llamada 26-27. Autoriza el acceso con la cuenta propietaria. Se genera una copia de ese libro y se programa una sincronización cada cinco minutos. No uses el archivo .xls. Si hay errores durante la vinculación corrige la causa y repite este paso para crear el activador.
 5. Para una actualización inmediata ejecuta Finca → Sincronizar 26-27 en la base y después Sincronizar ahora en el teléfono. Consulta Apps Script → Ejecuciones para ver los errores de sincronización automática.
 

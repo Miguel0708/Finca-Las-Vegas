@@ -76,7 +76,11 @@ function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
  const make=(name,i)=>({name:trim(name),id:'cafe'+String(d.users.length+i).padStart(3,'0'),off:true})
- if(d.calendar&&validDate(r.date)&&(r.op==='daily'||r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)))check(!d.calendar.starts.includes(monday130(r.date)),'Semana importada. Edita la celda en Semana para evitar duplicados.')
+ if(d.calendar&&validDate(r.date)&&(r.op==='daily'||r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)))check(!d.calendar.starts.includes(monday130(r.date))||r.op!=='daily'&&d.calendar.starts.indexOf(monday130(r.date))>=4&&find(r.op==='record'?a:r.target)?.position==null,'Semana importada. Edita la celda en Semana para evitar duplicados.')
+ if(d.calendar&&validDate(r.date)&&(r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)||r.op==='daily')){
+  const targets=r.op==='daily'?r.list.map(t=>find(t.id)):[find(r.op==='record'?a:r.target)]
+  for(const u of targets)if(u?.periods&&u.position==null)check(u.periods.includes(cycle140(r.date,d.calendar.starts[4])),'Agrega al trabajador a esta quincena primero.')
+ }
  if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
  if(r.op==='record'){
   const t=r.type,u=admin?find(r.target):find(a)
@@ -99,6 +103,28 @@ function change(d,a,r,fromSheet=false){
   open(e.date);check(money(e.c));return {event:e}
  }
  check(admin,'Acceso denegado')
+ if(r.op==='fast'){
+  check(validDate(r.date)&&r.date<=now&&new Date(r.date).getUTCDay()!==0&&Array.isArray(r.list)&&r.list.length&&r.list.length<=150)
+  check(new Set(r.list.map(t=>t.id)).size===r.list.length)
+  const k=d.calendar?d.calendar.starts.indexOf(monday130(r.date)):-1
+  check(k<0||k>=4,'Período de consulta')
+  const users=[],events=[],replaceKeys=[]
+  for(const t of r.list){
+   const u=find(t.id)
+   check(u&&!u.hidden&&u.id!=='jefe')
+   const col=k>=4&&u.days?(k-4)*6+new Date(r.date).getUTCDay():null
+   const z=change(d,a,{op:'correct',target:t.id,col,date:r.date,before:t.before,q:t.q,price:t.price,key:r.key+'-'+t.id})
+   if(z.users)users.push(...z.users)
+   if(z.event){events.push(z.event);replaceKeys.push(...z.replaceKeys)}
+  }
+  return {users,events,replaceKeys}
+ }
+ if(r.op==='join'){
+  const u=find(r.target)
+  check(u&&u.id!=='jefe'&&!u.hidden&&d.calendar)
+  const start=cycle140(now,d.calendar.starts[4])
+  return {users:[{id:u.id,off:u.hash?false:u.off,rev:u.off?uuid():u.rev,periods:[...new Set([...(u.periods||[]),start])]}]}
+ }
  if(r.op==='replace'){
   check(Array.isArray(r.rows)&&r.rows.length===43&&r.confirm===true,'Selecciona Cosecha130.json')
   check(!d.roster,'El equipo de Hoja1 ya está instalado')
@@ -186,6 +212,8 @@ function change(d,a,r,fromSheet=false){
   const old=find(r.target);check(old?old.id!=='jefe':r.op==='issue'&&!r.target)
   if(!old)check(r.expectedCount===d.users.length,"Actualiza el equipo e inténtalo otra vez")
   const u=old?{...old}:make(r.name,0)
+  if(!old&&d.roster)check(d.calendar,'Configura Fechas de cosecha antes de agregar personal')
+  if(!old&&d.calendar)u.periods=[cycle140(now,d.calendar.starts[4])]
   if(r.op==='edit')u.name=trim(r.name)
   check(!d.users.some(v=>v.id!==u.id&&v.name.toLowerCase()===u.name.toLowerCase()),'Nombre repetido')
   check(!u.hidden);if(r.op==='issue'){u.hash=proof(r.pass);u.off=false;u.temp=true;u.rev=uuid()}
@@ -217,7 +245,7 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|cafe\d{3,8})$/.test(a))
  let u=d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
@@ -244,11 +272,22 @@ function api(r){
   if(r.op==='activate')p.deleteProperty('activation')
   if(r.op==='password')u=x.users[0]
  }
+ let sheetStatus=''
+ if(x&&(r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||x.event?.type==='Corte'&&x.event.status==='Confirmado')){
+  try{
+   check(d.calendar,'Configura Fechas de cosecha')
+   run150()
+   sheetStatus='26-27 actualizado'
+  }catch(err){
+   sheetStatus='Guardado en la base · 26-27 pendiente'
+   if(admin)sheetStatus+=' · '+err.message.slice(0,160)
+  }
+ }
  const v=x?state():d
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,format:130,datesEnabled:true,release:140,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:130,datesEnabled:true,release:150,sheetStatus,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
  const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
@@ -290,7 +329,10 @@ function vincular130(){
 }
 function sync130(){
  const lock=LockService.getScriptLock();lock.waitLock(25000)
- try{
+ try{run150()}finally{SpreadsheetApp.flush();lock.releaseLock()}
+}
+// doPost ya tiene el bloqueo del script.
+function run150(){
   const p=props(),source=p.getProperty('source130')
   check(source,'Falta vincular el libro. Primero completa Finca → Vincular 26-27.')
   const ss=SpreadsheetApp.openById(source),d=state()
@@ -327,12 +369,16 @@ function sync130(){
    }
    try{mirror130(sh,users,d,week)}catch(e){issues.push(e.message)}
   }
+  if(anchor){
+   for(let start=anchor;start<=today();start=date130(start,14)){
+    try{extras150(ss,d,start)}catch(e){issues.push(e.message)}
+   }
+  }
   check(!issues.length,issues.join(' · '))
- }finally{SpreadsheetApp.flush();lock.releaseLock()}
 }
 function mirror130(sh,users,d,week,period=false){
  const legacy=week&&!period
- const first=legacy?2:8,range=sh.getRange(first,1,43,legacy?8:18),data=range.getValues(),formulas=range.getFormulas()
+ const first=legacy?2:8,range=sh.getRange(first,1,users.length,legacy?8:18),data=range.getValues(),formulas=range.getFormulas()
  const p=props(),key='grid'+sh.getSheetId(),saved=p.getProperty(key)
  check(saved||!week,'Ya existe una pestaña sin vincular. Revisa '+sh.getName())
  const last=saved?JSON.parse(saved):d.baseline.map(row=>row.slice())
@@ -364,7 +410,7 @@ function mirror130(sh,users,d,week,period=false){
  }
  for(const w of write){
   const cell=sh.getRange(first+w.i,w.col)
-  if((cell.getValue()||0)!==w.base||cell.getFormula())continue
+  if((cell.getValue()||0)!==w.base||cell.getFormula()){errors.push('Cambio simultáneo en '+sh.getName());continue}
   if(w.app===0)cell.clearContent();else cell.setValue(w.app);last[w.i][w.j]=w.app
  }
  SpreadsheetApp.flush()
@@ -481,4 +527,33 @@ function leer140(){
   p.setProperty('grid'+sh.getSheetId(),JSON.stringify(updates.map(u=>u.days.slice(1,13))))
  }finally{lock.releaseLock()}
  ui.alert('Hoja1 leída. Pulsa Sincronizar ahora en el teléfono.')
+}
+
+function extras150(ss,d,start){
+ const name='Altas '+start,p=props()
+ let sh=ss.getSheetByName(name)
+ const extra=ordered130(d).filter(u=>u.id!=='jefe'&&u.position==null&&
+  (u.periods?.includes(start)||d.events.some(e=>e.id===u.id&&e.type==='Corte'&&e.status==='Confirmado'&&cycle140(e.date,start)===start)))
+ if(!extra.length&&!sh)return
+ if(!sh){
+  sh=ss.insertSheet(name)
+  sh.getRange('A7:U7').setValues([['Usuario','','Trabajador','','','L','M','M','J','V','S','Semana 1','L','M','M','J','V','S','','Semana 2','Latas']]).setBackground('#123c31').setFontColor('white')
+  sh.setFrozenRows(7);sh.setColumnWidth(3,215)
+  p.setProperty('grid'+sh.getSheetId(),'[]')
+ }
+ const key='grid'+sh.getSheetId(),saved=p.getProperty(key)
+ check(saved,'Altas sin vincular')
+ const grid=JSON.parse(saved),n=grid.length
+ check(sh.getLastRow()===7+n,'Revisa las filas de '+name)
+ const ids=n?sh.getRange(8,1,n,1).getValues().flat():[]
+ const team=ids.map(id=>extra.find(u=>u.id===id))
+ check(team.every(Boolean)&&new Set(ids).size===n,'Revisa los usuarios de '+name)
+ for(const u of extra.filter(u=>!ids.includes(u.id))){
+  const row=8+team.length
+  sh.getRange(row,1,1,3).setValues([[u.id,'',/^[=+@-]/.test(u.name)?"'"+u.name:u.name]])
+  for(const [c,f] of [[12,'SUM(F'+row+':K'+row+')'],[20,'SUM(M'+row+':R'+row+')'],[21,'L'+row+'+T'+row]])sh.getRange(row,c).setFormula('='+f)
+  team.push(u);grid.push(Array(12).fill(0))
+ }
+ if(team.length!==n)p.setProperty(key,JSON.stringify(grid))
+ if(team.length)mirror130(sh,team,d,start,true)
 }

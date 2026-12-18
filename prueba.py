@@ -127,5 +127,12 @@ with sync_playwright() as pw:
  assert w("queued().length===0 && !pending")
  w("logout();cloudUrl.value=original;replaceCloud()")
  assert w("Phone.address()===original && session.queue.length===1")
+ if len(sys.argv)>4:
+  send(a,"tab=2;render();$('name').value='Prueba Nueva';registry();issue(0)")
+  assert a("db.users.at(-1).periods.includes(fortnightStart(day())) && db.sheetStatus.includes('pendiente')")
+  a("$('name').value='prueba nue';registry()")
+  assert a("$('matches').textContent.includes('Ya incluido')")
+  send(a,"window.confirm=()=>{throw Error('confirmación extra')};quick(db.calendar.starts[5]);cafe001.value='3.75';cafe001.oninput();saveFast()")
+  assert a('db.users[1].days[7]===3.75 && db.users[1].days[1]===4.25')
  assert not errors,errors
  print('OK cloud')
