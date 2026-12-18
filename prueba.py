@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  def client():
   p=b.new_page(viewport={'width':375,'height':780})
   p.on('pageerror',lambda e: errors.append(str(e)))
-  p.add_init_script("""let stored='null';window.Phone={cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
+  p.add_init_script("""let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
   p.goto('http://127.0.0.1:8872/index.html')
   return p.evaluate
  def send(ev,js):
@@ -41,6 +41,11 @@ with sync_playwright() as pw:
  a('v=>receive(v)',wrong)
  send(a,"user.value='  MIGUEL   r ';pass.value='1234567890';enter(false)")
  assert a("boss() && document.body.innerText.includes('Miguel R')")
+ a('tab=3;render();pauseCloud();auto()')
+ assert a("session.paused && !pending && document.body.innerText.includes('Reanudar nube')")
+ a("cloudUrl.value='https://example.org/exec';replaceCloud()")
+ assert a("session.paused && msg.includes('URL completa')")
+ send(a,'pauseCloud()')
  a('tab=2;render()')
  send(a,'ingest('+json.dumps(json.dumps(data))+')')
  assert a('workers().length')==len(data)
@@ -72,5 +77,11 @@ with sync_playwright() as pw:
  assert w('document.body.scrollWidth')<=375
  send(a,"logout();user.value='Miguel R';pass.value='1234567890';enter(false)")
  assert a("boss() && db.closes[0].lines[0].net===17625")
+ w("logout();pauseCloud();session.queue.push({id:'cafe001',key:key()});window.original=Phone.address();cloudUrl.value=original.replaceAll('aaaa','bbbb');replaceCloud()")
+ assert w("!db&&!session.paused&&session.queue[0].origin===original&&Phone.address()!==original")
+ send(w,"user.value='cafe001';pass.value='abcdefg123';enter(false)")
+ assert w("queued().length===0 && !pending")
+ w("logout();cloudUrl.value=original;replaceCloud()")
+ assert w("Phone.address()===original && session.queue.length===1")
  assert not errors,errors
  print('OK cloud')

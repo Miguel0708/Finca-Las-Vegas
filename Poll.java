@@ -54,8 +54,9 @@ public class Poll extends JobService{
   new Thread(new Runnable(){public void run(){
    try{
     SharedPreferences p=getSharedPreferences("cloud",0);String auth=p.getString("auth","");
-    if(!auth.isEmpty()){
-     JSONObject res=new JSONObject(fetch(endpoint(Poll.this),auth));String s=res.getString("signal");
+    String address=p.getString("url","");
+    if(!auth.isEmpty()&&valid(address)&&auth.equals(p.getString("auth",""))){
+     JSONObject res=new JSONObject(fetch(address,auth));String s=res.getString("signal");
      if(auth.equals(p.getString("auth",""))&&!s.isEmpty()&&!s.equals(p.getString("signal",""))){
       notifyChange(Poll.this,s);p.edit().putString("signal",s).apply();
      }

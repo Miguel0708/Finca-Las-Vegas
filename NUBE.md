@@ -6,6 +6,14 @@ Actualiza el APK sin desinstalar y entra con **Miguel R** y la contraseña que y
 
 El APK funciona con el script anterior, que todavía acepta accesos de clientes antiguos. Para que la hoja Usuarios muestre el nuevo nombre y el servidor exija el nuevo usuario al iniciar sesión, sustituye el código de tu proyecto por Finca.gs actualizado. Guarda y selecciona Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar en la misma implementación. Conserva la URL. Usa Finca → Actualizar informes. El identificador interno jefe se mantiene en Registro y Auditoría. Las sesiones abiertas conservan su vigencia.
 
+## Pausar o cambiar la dirección en este teléfono
+
+Entra como jefe en Ajustes → Nube. Si la dirección anterior impide iniciar sesión, usa Nube debajo del formulario de acceso. Pausar nube detiene las siguientes consultas, los envíos automáticos y los avisos del teléfono. Una petición ya iniciada puede terminar. El servidor y los otros teléfonos siguen funcionando. Reanudar nube conserva la dirección anterior.
+
+Para reemplazarla abre Cambiar URL de la app web, pega la dirección completa de Apps Script terminada en /exec y pulsa Guardar URL y reanudar. Confirma el cambio y, si Android lo solicita, desbloquea el teléfono. Al cambiar de dirección vuelve a iniciar sesión. El formato se comprueba al guardar y el acceso se comprueba al iniciar sesión. Si falla, puedes corregir la dirección en la misma pantalla.
+
+Sincroniza antes de cambiar si es posible. Cada envío pendiente permanece asociado a la URL de origen. Para enviarlo vuelve a colocar esa URL y entra con la cuenta que lo registró. La opción no modifica nube.txt en GitHub ni migra los datos entre hojas.
+
 ## 1. Preparar una vez en una computadora
 
 1. Abre con tu cuenta de propietario la hoja nueva y privada de la finca. En Compartir confirma que el acceso general sea Restringido y que solo haya administradores de confianza. Conserva aparte la hoja de cosecha original y el archivo de BrisaPOS.
@@ -46,7 +54,7 @@ En **Ajustes**, revisa la tarifa inicial de C$85, el rango de C$1 a C$500, el m�
 
 ## 6. Comprobar antes de usar
 
-Haz un ensayo en una hoja y despliegue de prueba separados si quieres evitar movimientos de prueba en el libro definitivo. Usa teléfonos de prueba sin vincular. El código de jefe y la URL corresponden a cada instalación. En el segundo teléfono usa Vinculación manual para pruebas e introduce la dirección de ensayo antes del primer acceso. No publiques la dirección de ensayo para todo el equipo.
+Haz un ensayo en una hoja y despliegue de prueba separados si quieres evitar movimientos de prueba en el libro definitivo. Usa teléfonos de prueba sin vincular. El código de jefe y la URL corresponden a cada instalación. En el segundo teléfono usa Nube → Cambiar URL de la app web e introduce la dirección de ensayo antes del primer acceso. No publiques la dirección de ensayo para todo el equipo.
 
 Con tarifa C$85, registra 3.25 latas con una cuenta de prueba. El jefe debe ver el corte y aprobarlo. Comprueba C$276.25. Solicita C$100 con motivo. Al aprobar debe seguir figurando C$276.25. Tras confirmar entrega deben quedar C$176.25. Verifica el historial en ambos dispositivos, que otra cuenta no vea esos datos, la cola sin señal, el comprobante y la copia de Drive. No cierres fechas reales durante el ensayo.
 

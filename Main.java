@@ -20,6 +20,11 @@ public class Main extends Activity{
  return android.util.Base64.encodeToString(javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new javax.crypto.spec.PBEKeySpec(password.toCharArray(),salt.getBytes("UTF-8"),180000,256)).getEncoded(),2);}
  @JavascriptInterface public void choose(){runOnUiThread(new Runnable(){public void run(){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),7);}});}
  protected void onActivityResult(int a,int b,Intent i){
+ if(a==8){
+  if(b==RESULT_OK)applyAddress();
+  else w.evaluateJavascript("addressResult(false)",null);
+  return;
+ }
  if(a==7&&b==RESULT_OK)try(Scanner sc=new Scanner(getContentResolver().openInputStream(i.getData()),"UTF-8")){
  String txt=sc.useDelimiter("\\A").next();if(txt.length()>100000)throw new Exception();
  w.evaluateJavascript("ingest("+org.json.JSONObject.quote(txt)+")",null);
@@ -42,6 +47,24 @@ public class Main extends Activity{
    if(auth.isEmpty())js.cancel(7);
    else js.schedule(new android.app.job.JobInfo.Builder(7,new ComponentName(this,Poll.class)).setRequiredNetworkType(1).setPeriodic(900000).build());
   }return ok;
+ }
+ private String nextUrl,nextState;
+ @JavascriptInterface public String address(){return getSharedPreferences("cloud",0).getString("url","");}
+ @JavascriptInterface public void replaceAddress(final String url,final String state){
+  runOnUiThread(new Runnable(){public void run(){
+   if(!Poll.valid(url)){w.evaluateJavascript("addressResult(false)",null);return;}
+   nextUrl=url;nextState=state;
+   KeyguardManager km=(KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+   Intent intent=km.createConfirmDeviceCredentialIntent("Finca Las Vegas","Confirma el cambio de nube en este teléfono");
+   if(intent!=null)startActivityForResult(intent,8);else applyAddress();
+  }});
+ }
+ private void applyAddress(){
+  boolean ok=nextUrl!=null&&getSharedPreferences("cloud",0).edit().putString("url",nextUrl)
+    .putString("state",nextState).remove("auth").remove("signal").commit();
+  nextUrl=nextState=null;
+  if(ok)((android.app.job.JobScheduler)getSystemService(JOB_SCHEDULER_SERVICE)).cancel(7);
+  w.evaluateJavascript("addressResult("+ok+")",null);
  }
  @JavascriptInterface public boolean configureUrl(String url){
   SharedPreferences p=getSharedPreferences("cloud",0);

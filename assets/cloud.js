@@ -65,11 +65,12 @@ const boss=()=>db.id==='jefe',workers=()=>db.users.slice(1),key=()=>random()+ran
 const proof=(p,id)=>Phone.hash(p,'FincaLasVegas.1.'+id)
 const say=t=>$('status').textContent=t
 function save(){
- const auth=db&&!db.temp?JSON.stringify({id:db.id,token:db.token,op:'ping'}):''
+ const auth=db&&!db.temp&&!session.paused?JSON.stringify({id:db.id,token:db.token,op:'ping'}):''
  if(!Phone.store(JSON.stringify(session),auth,db?db.signal:''))alert('No se guardó en este teléfono. Verifica espacio disponible.')
 }
 function send(r,done,quiet=false){
  if(pending)return
+ if(session.paused){say('Nube en pausa · Reanuda para conectar');return}
  if(db){r.id=db.id;r.token=db.token}
  if(!r.key)r.key=key()
  pending={r,done,quiet}
@@ -98,10 +99,42 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+(setup?'':card('<details><summary>Vinculación manual para pruebas</summary>'+field('testUrl','Solo para pruebas · URL /exec del jefe')+btn('Vincular teléfono de prueba','testLink()',true)+'</details>'))+'<aside>Versión 1.0.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.0.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
-function testLink(){
- if(confirm('Vincula únicamente un teléfono de prueba a una dirección del jefe verificada. La dirección queda fija en este dispositivo.'))alert(Phone.configureUrl(val('testUrl'))?'Teléfono vinculado':'Dirección inválida o dispositivo ya vinculado')
+function cloudPanel(){
+ const url=Phone.address(),paused=session.paused
+ return card('<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
+  (db?'<aside>Última conexión · '+esc(session.last)+'</aside>':'')+
+  (paused?'<p>Los envíos y avisos están detenidos.</p>':'')+
+  btn(paused?'Reanudar nube':'Pausar nube','pauseCloud()',!paused)+
+  '<details'+(paused?' open':'')+'><summary>Cambiar URL de la app web</summary>'+
+  '<label>URL de Apps Script<textarea id="cloudUrl" rows="4" style="font:inherit;width:100%;padding:8px" spellcheck="false" autocapitalize="off">'+esc(url)+'</textarea></label>'+
+  '<aside>Usa solo la dirección /exec que verificaste con el jefe. Cambiarla cierra la sesión de este teléfono.</aside>'+
+  btn('Guardar URL y reanudar','replaceCloud()')+'</details>'+
+  (db&&!paused?btn('Probar conexión','flush(true)',true):''))
+}
+function pauseCloud(){
+ if(pending)return
+ session.paused=!session.paused
+ save();say('')
+ if(db){render();if(!session.paused)flush(true)}
+ else login()
+}
+function replaceCloud(){
+ if(pending)return
+ const url=val('cloudUrl'),old=Phone.address()
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]{20,}\/exec$/.test(url))return alert('Pega la URL completa de Apps Script terminada en /exec.')
+ if(url===old){if(session.paused)pauseCloud();else say('La dirección ya está guardada.');return}
+ const q=session.queue.filter(x=>!x.origin||x.origin===old)
+ if(!confirm('¿Guardar esta URL verificada y volver al inicio de sesión?'+(q.length?' Los '+q.length+' envíos pendientes quedarán en este teléfono hasta volver a la URL anterior.':'')))return
+ const queue=session.queue.map(({token,...x})=>({...x,origin:x.origin||old}))
+ pending={address:true};document.body.classList.add('wait')
+ Phone.replaceAddress(url,JSON.stringify({queue,paused:false}))
+}
+function addressResult(ok){
+ pending=null;document.body.classList.remove('wait')
+ if(!ok)return say('Cambio cancelado o dirección no guardada.')
+ session=JSON.parse(Phone.cache());db=me=null;login();say('URL guardada. Inicia sesión para comprobar la conexión.')
 }
 function legacy(){
  Phone.local(true)
@@ -111,9 +144,10 @@ function logout(force=false){
  delete session.db;db=me=null;save();say('');login()
 }
 function enter(setup){
+ if(session.paused)return say('Reanuda la nube antes de entrar.')
  let id=setup?'jefe':accountId(val('user')),p=val('pass')
  if(!id||!p||setup&&(p.length<10||!val('code')))return alert('Revisa los campos')
- if(setup&&val('url')&&!Phone.configureUrl(val('url')))return alert('URL incorrecta o distinta de la guardada')
+ if(setup&&val('url')&&!Phone.configureUrl(val('url')))return alert('Revisa la URL o cámbiala en Nube antes de activar')
  send({op:setup?'activate':'login',id,loginName:id==='jefe'?adminLogin:id,pass:proof(p,id),activation:setup?val('code'):''},()=>{Phone.enable();render();flush()})
 }
 function passwordScreen(){
@@ -158,9 +192,9 @@ function decide(i,accept){
  let e=db.events[i],reply=prompt((accept&&e.status==='Aprobado'?'Confirmar entrega de dinero':accept?'Aprobar':'Rechazar')+' · '+cash(e.c)+' · Observación opcional','')
  if(reply!==null)send({op:'decide',accept,expected:e.status,ref:e.key,reply})
 }
-const queued=()=>session.queue.filter(x=>x.id===db.id)
+const queued=()=>session.queue.filter(x=>x.id===db.id&&(!x.origin||x.origin===Phone.address()))
 function flush(manual=false){
- if(pending||!db||db.temp)return
+ if(session.paused||pending||!db||db.temp)return
  const r=queued().find(x=>!x.error)
  if(r)return send(r,()=>{session.queue=session.queue.filter(x=>x.key!==r.key);save();render();flush()},true)
  if(manual)send({op:'sync'})
@@ -185,11 +219,11 @@ function payroll(){
 function render(){
  screen='main'
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas']:['Resumen','Adelantos','Planillas']
- const body=tab===labels.length-1?payroll():tab===0?dashboard():tab===2?team():tab===3?settings()+card('<h2>Nube</h2>Google Sheets · '+esc(session.last)+'<br>Versión del registro · '+db.version+btn('Probar conexión','flush(true)',true)+btn('Cambiar mi contraseña','passwordScreen()',true))+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
- show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+btn('Sincronizar ahora','flush(true)',true)+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ const body=tab===labels.length-1?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
+ show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
- if(!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]'))return
+ if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]'))return
  if(queued().some(x=>!x.error))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
 }
