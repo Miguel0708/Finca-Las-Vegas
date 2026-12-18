@@ -270,10 +270,12 @@ function monday130(date){return date130(date,-((new Date(date).getUTCDay()+6)%7)
 function vincular130(){
  const ui=SpreadsheetApp.getUi(),answer=ui.prompt('Pega el enlace de Google Sheets del archivo 26-27',ui.ButtonSet.OK_CANCEL)
  if(answer.getSelectedButton()!==ui.Button.OK)return
- const match=answer.getResponseText().match(/\/spreadsheets\/d\/([\w-]+)/)
+ const match=answer.getResponseText().trim().match(/^(?:https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/)?([\w-]{20,})(?:[/?#].*)?$/)
  check(match&&match[1]!==props().getProperty('book'),'Enlace inválido')
  const ss=SpreadsheetApp.openById(match[1]),d=state()
- check(d.roster&&ss.getName()==='26-27'&&ss.getSheetByName('Hoja1'),'Importa Cosecha130.json y verifica el archivo')
+ check(ss.getName().trim()==='26-27','Abre el archivo de Google Sheets llamado 26-27 y copia su enlace.')
+ check(ss.getSheetByName('Hoja1'),'No se encontró la pestaña Hoja1 en 26-27.')
+ check(d.roster,'Falta Cosecha130.json. En la app 1.3.0 entra en Cosecha, reemplaza el JSON anterior y vuelve a vincular.')
  check(!props().getProperty('source130')||props().getProperty('source130')===ss.getId(),'Ya existe otra vinculación')
  if(ui.alert('¿Sincronizar las cantidades de Hoja1 y crear semanas en 26-27? Los editores podrán cambiar cortes.',ui.ButtonSet.YES_NO)!==ui.Button.YES)return
  DriveApp.getFileById(ss.getId()).makeCopy('26-27 antes de sincronizar '+new Date().toISOString(),DriveApp.getFolderById(props().getProperty('folder')))
@@ -285,8 +287,10 @@ function vincular130(){
 function sync130(){
  const lock=LockService.getScriptLock();lock.waitLock(25000)
  try{
-  const p=props(),ss=SpreadsheetApp.openById(p.getProperty('source130')),d=state()
-  check(d.roster)
+  const p=props(),source=p.getProperty('source130')
+  check(source,'Falta vincular el libro. Primero completa Finca → Vincular 26-27.')
+  const ss=SpreadsheetApp.openById(source),d=state()
+  check(d.roster,'Falta importar Cosecha130.json desde la app.')
   const users=ordered130(d).filter(u=>u.position!=null)
   check(users.length===43)
   const sheets=ss.getSheets(),weeks=new Set([monday130(today())])
