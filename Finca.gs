@@ -1,0 +1,187 @@
+// Script vinculado a una hoja privada. V8, zona horaria de Nicaragua.
+const props=()=>PropertiesService.getScriptProperties()
+const uuid=()=>Utilities.getUuid().replace(/-/g,'')
+const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s,props().getProperty('secret')))
+const today=()=>Utilities.formatDate(new Date(),'America/Managua','yyyy-MM-dd')
+function check(ok,msg){if(!ok)throw new Error('!'+(msg||'Datos inválidos'))}
+function book(){return SpreadsheetApp.openById(props().getProperty('book'))}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addToUi()}
+function instalar(){
+ const ss=SpreadsheetApp.getActive(),p=props(),ui=SpreadsheetApp.getUi()
+ if(!p.getProperty('book')){
+  if(ss.getSheets().some(sh=>sh.getLastRow()>0||['Registro','Usuarios','Cortes','Adelantos','Descuentos','Pagos','Planillas','Auditoría','Configuración'].includes(sh.getName())))throw Error('Utiliza una hoja nueva y vacía')
+  ss.insertSheet('Registro').appendRow(['UTC','Actor','Acción','Referencia','Cambio interno • no editar']).setFrozenRows(1)
+  p.setProperties({book:ss.getId(),secret:uuid()+uuid(),activation:uuid(),folder:DriveApp.createFolder('Respaldos privados · Finca Las Vegas').getId()})
+ }
+ check(ss.getId()===p.getProperty('book'))
+ for(const [fn,h] of [['respaldo',2],['informes',null]]){
+  if(ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()===fn))continue
+  const t=ScriptApp.newTrigger(fn).timeBased()
+  if(h)t.everyDays(1).atHour(h).inTimezone('America/Managua').create()
+  else t.everyHours(1).create()
+ }
+ informes()
+ ui.alert(p.getProperty('activation')?'Código de activación privado para jefe (un uso)\n'+p.getProperty('activation'):'Nube preparada. El jefe ya está registrado.')
+}
+function respaldo(){
+ const p=props(),folder=DriveApp.getFolderById(p.getProperty('folder'))
+ DriveApp.getFileById(p.getProperty('book')).makeCopy('Finca '+new Date().toISOString(),folder)
+}
+function state(){
+ const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
+ const d={users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
+ for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
+  const x=JSON.parse(json)
+  d.keys.add(key)
+  for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
+  if(x.event){const e=d.events.find(v=>v.key===x.event.key);if(e)Object.assign(e,x.event);else d.events.unshift(x.event)}
+  if(x.cfg)d.cfg=x.cfg
+  if(x.close)d.closes.unshift(x.close)
+  d.audit.unshift({time:String(time),actor,op,kind:x.event?x.event.type:'',target:x.event?x.event.id:x.users?x.users.map(u=>u.id).join(', '):'',key})
+ }
+ return d
+}
+function informes(){
+ const d=state(),ss=book()
+ function put(name,header,rows){
+  const sh=ss.getSheetByName(name)||ss.insertSheet(name)
+  sh.clearContents()
+  sh.getRange(1,1,rows.length+1,header.length).setValues([header,...rows].map(r=>r.map(v=>typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:v)))
+  sh.getRange(1,1,1,header.length).setBackground('#123c31').setFontColor('white').setFontWeight('bold')
+  sh.setFrozenRows(1);sh.autoResizeColumns(1,header.length)
+ }
+ put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],d.users.map(u=>[u.id,u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
+ for(const t of ['Corte','Adelanto','Descuento','Pago'])put(t+'s',['Fecha','Usuario','Latas','C$ por lata','C$ importe','Estado','Motivo','Respuesta','Referencia'],d.events.filter(e=>e.type===t).map(e=>[e.date,e.id,e.q||'',e.price/100,e.c/100,e.status,e.note,e.reply||'',e.key]))
+ put('Configuración',['C$ por lata','Mínimo C$','Máximo C$','Solicitudes','Revisión'],[[d.cfg.price/100,d.cfg.min/100,d.cfg.max/100,d.cfg.limit,d.cfg.review]])
+ put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
+ put('Auditoría',['Fecha UTC','Usuario','Operación','Afectado','Referencia'],d.audit.map(a=>[a.time,a.actor,a.op,a.target,a.key]))
+}
+function periodKey(s){return s.slice(0,7)+(Number(s.slice(-2))<=15?'A':'B')}
+function balance(events,id){
+ const l={id,q:0,gross:0,advance:0,discount:0,paid:0}
+ for(const e of events)if(e.id===id&&e.status==='Confirmado'){
+ l.q+=e.q;l[({Corte:'gross',Adelanto:'advance',Descuento:'discount',Pago:'paid'})[e.type]]+=e.c}
+ l.net=l.gross-l.advance-l.discount-l.paid;return l
+}
+function validDate(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().startsWith(s)}
+function trim(s){check(typeof s==='string'&&s.trim()&&s.length<=140);return s.trim()}
+function proof(p){check(typeof p==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(p));return sign('clave:'+p)}
+function change(d,a,r){
+ const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
+ const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+ const make=(name,i)=>({name:trim(name),id:'cafe'+String(d.users.length+i).padStart(3,'0'),off:true})
+ if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
+ if(r.op==='record'){
+  const t=r.type,u=admin?find(r.target):find(a)
+  check(u&&u.id!=='jefe'&&(admin?['Pago','Descuento']:['Corte','Adelanto']).includes(t))
+  let e={id:u.id,type:t,key:r.key,q:0,c:r.c,date:now,price:0,note:'',status:'Confirmado'}
+  if(t==='Corte'){
+   check(validDate(r.date)&&r.date<=now&&Date.parse(now)-Date.parse(r.date)<=30*86400000,'Fecha fuera de rango')
+   check(Number.isInteger(r.q*4)&&typeof r.q==='number'&&r.q>0&&r.q<=1000)
+   check(r.price===cfg.price,'Cambió la tarifa. Consulta al jefe antes de reenviar.')
+   e.q=r.q;e.date=r.date;e.price=cfg.price;e.c=Math.round(e.q*cfg.price);if(cfg.review)e.status='Pendiente'
+  }else{
+   e.note=trim(r.note)
+   if(admin)check(e.c<=balance(d.events,u.id).net,'Saldo insuficiente')
+   else{
+    check(e.c>=cfg.min&&e.c<=cfg.max&&d.events.filter(v=>v.id===a&&v.type===t&&v.status!=='Rechazado'&&periodKey(v.requested||v.date)===periodKey(now)).length<cfg.limit,'Límite de adelantos')
+    e.status='Pendiente';e.requested=now
+   }
+  }
+  open(e.date);check(money(e.c));return {event:e}
+ }
+ check(admin,'Acceso denegado')
+ if(r.op==='batch'){
+  check(Array.isArray(r.list)&&r.list.length>0&&r.list.length<=100)
+  const users=r.list.map(v=>{const u=find(v.id);check(u&&u.id!=='jefe'&&!u.hash);return {...u,hash:proof(v.pass),rev:uuid(),temp:true,off:false}})
+  return {users}
+ }
+ if(r.op==='import'){
+  check(!d.users.some(u=>u.history)&&Array.isArray(r.rows)&&r.rows.length>0&&r.rows.length<=150)
+  const users=r.rows.map((v,i)=>{check(Array.isArray(v)&&v.length===4&&v.slice(1).every(n=>typeof n==='number'&&n>=0&&n<1e6&&Number.isInteger(n*4)));return {...make(v[0],i),history:v.slice(1)}})
+  check(new Set([...d.users,...users].map(u=>u.name.toLowerCase())).size===d.users.length+users.length,'Hay nombres repetidos')
+  return {users}
+ }
+ if(['issue','edit','toggle'].includes(r.op)){
+  const old=find(r.target);check(old?old.id!=='jefe':r.op==='issue'&&!r.target)
+  if(!old)check(r.expectedCount===d.users.length,"Actualiza el equipo e inténtalo otra vez")
+  const u=old?{...old}:make(r.name,0)
+  if(r.op==='edit')u.name=trim(r.name)
+  check(!d.users.some(v=>v.id!==u.id&&v.name.toLowerCase()===u.name.toLowerCase()),'Nombre repetido')
+  if(r.op==='issue'){u.hash=proof(r.pass);u.off=false;u.temp=true;u.rev=uuid()}
+  if(r.op==='toggle'){check(u.hash);u.off=!u.off;u.rev=uuid()}
+  return {users:[u]}
+ }
+ if(r.op==='settings'){
+  const {price,min,max,limit,review}=r
+  check(money(price)&&money(min)&&money(max)&&min<=max&&Number.isInteger(limit)&&limit>=0&&limit<=100&&typeof review==='boolean')
+  return {cfg:{price,min,max,limit,review}}
+ }
+ if(r.op==='decide'){
+  const e=d.events.find(v=>v.key===r.ref)
+  check(e&&e.status===r.expected&&['Pendiente','Aprobado'].includes(e.status),'Ya procesado')
+  open(e.date)
+  const status=r.accept===true?(e.type==='Adelanto'&&e.status==='Pendiente'?'Aprobado':'Confirmado'):'Rechazado'
+  const date=status==='Confirmado'&&!e.q?now:e.date;open(date)
+  return {event:{...e,date,status,reply:r.reply?trim(r.reply):''}}
+ }
+ if(r.op==='close'){
+  const {start,end}=r
+  check(validDate(start)&&validDate(end)&&start<=end&&end<=now,'Fechas inválidas')
+  const rows=d.events.filter(e=>e.date>=start&&e.date<=end)
+  check(rows.length&&!rows.some(e=>['Pendiente','Aprobado'].includes(e.status)),'Sin movimientos o hay pendientes')
+  check(!d.closes.some(c=>c.start===start&&c.end===end),'Ya cerrado')
+  return {close:{start,end,lines:[...new Set(rows.map(e=>e.id))].map(id=>balance(rows,id))}}
+ }
+ check(false)
+}
+function api(r){
+ const p=props(),a=r.id,admin=a==='jefe'
+ check(typeof r.op==='string'&&['activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ const d=state()
+ check(typeof a==='string'&&/^(jefe|cafe\d{3,8})$/.test(a))
+ let u=d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
+ const token=(v,t)=>t+'.'+sign('sesion:'+a+':'+v.rev+':'+t)
+ if(r.op==='activate'){
+  check(admin&&!d.users.length&&p.getProperty('activation')&&r.activation===p.getProperty('activation'),'Activación inválida o ya realizada')
+  u={id:a,name:'Administrador',rev:uuid(),hash:proof(r.pass)};x={users:[u]}
+ }else if(r.op==='login'){
+  const cache=CacheService.getScriptCache(),key='fail:'+a,n=Number(cache.get(key)||0)
+  check(n<6,'Espera 10 minutos antes de reintentar')
+  if(!u||u.off||u.hash!==proof(r.pass)){cache.put(key,String(n+1),600);check(false,'Acceso denegado')}
+  cache.remove(key)
+ }else{
+  expiry=Number(String(r.token).split('.')[0])
+  check(u&&!u.off&&expiry>Date.now()&&r.token===token(u,expiry),'Sesión caducada')
+  if(r.op==='ping')return {version:d.version,signal:signal(d,a)}
+  check(!u.temp||r.op==='password','Cambia la contraseña')
+  if(r.op!=='sync'&&!d.keys.has(r.key))x=change(d,a,r)
+ }
+ if(x){
+  check(typeof r.key==='string'&&/^[a-f0-9]{32}$/.test(r.key)&&JSON.stringify(x).length<48000)
+  book().getSheetByName('Registro').appendRow([new Date().toISOString(),a,r.op,r.key,JSON.stringify(x)])
+  SpreadsheetApp.flush()
+  if(r.op==='activate')p.deleteProperty('activation')
+  if(r.op==='password')u=x.users[0]
+ }
+ const v=x?state():d
+ const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
+ if(u.temp)return out
+ const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,enabled:!!hash}))
+ return {...out,...v.cfg,users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+}
+function signal(d,a){
+ const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target===a||['settings','close'].includes(x.op)))
+ return e?e.key+'|'+(e.op==='record'?e.kind:e.op):''
+}
+function doPost(e){
+ const lock=LockService.getScriptLock()
+ let out
+ try{
+  check(e.postData.contents.length<60000)
+  lock.waitLock(15000)
+  out=api(JSON.parse(e.postData.contents))
+ }catch(err){out={error:err.message.startsWith('!')?err.message.slice(1):'Servicio ocupado o sin configurar. Reintenta.',retry:!err.message.startsWith('!')}}
+ finally{if(lock.hasLock())lock.releaseLock()}
+ return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
+}

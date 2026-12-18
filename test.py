@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':375,'height':800})
  p.on('pageerror',lambda e: print(e))
  p.add_init_script("""window.Phone={read:()=>null,save:()=>true,enable:()=>{},notice:()=>{},hash:(p,s)=>p+s}; window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
- p.goto('http://127.0.0.1:8872/index.html')
+ p.goto('http://127.0.0.1:8872/local.html')
  ev=p.evaluate
  ev("pass.value='12345678';enter();tab=2;render()")
  data=[[str(i),0,0,0] for i in range(3)]

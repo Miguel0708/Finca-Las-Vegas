@@ -1,15 +1,15 @@
-# Finca Las Vegas · 0.1
-[Descargar APK de prueba](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-0.1.1.apk)
-Prueba local para Android 8 o posterior con WebView actualizado. Usa un solo dispositivo de confianza. No usar para liquidar planilla real. Sin sincronización ni respaldo. Al desinstalar se pierden los datos. Firma de prueba.
+# Finca Las Vegas · Android 1.0.0
 
-1. Crea una contraseña para jefe. Guárdala bien, no hay recuperación del jefe.
-2. En Equipo importa el archivo privado Cosecha.json una vez. Verifica el total calculado antes de aceptar. Los acumulados son informativos. Confirma identidades antes de activar cuentas.
-3. Abre una ficha, genera su clave temporal y entrégala individualmente. Cierra sesión y entra con el usuario generado para elegir la nueva clave.
-4. Registra cortes y solicita adelantos. El jefe revisa solicitudes en Revisar. Solo confirmar la entrega después del desembolso. La app no mueve dinero.
-5. Selecciona a una persona en Resumen para registrar pagos y descuentos. Imprime desde el resumen para guardar PDF mediante Android.
+[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.0.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
 
-Valores iniciales editables de prueba de C$ 85 por lata y dos solicitudes por quincena de C$ 1 a 500. Los cortes guardan su tarifa redondeando al centavo por registro. Semana desde lunes y quincenas naturales. Avisos locales compartidos en este teléfono. El acceso por roles depende de la interfaz local. Pendientes servidor con permisos, auditoría, cierre, copias, sincronización y avisos remotos.
+Versión piloto para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
+
+- La cuenta jefe configura precios y límites, administra el equipo y confirma desembolsos, descuentos, pagos y cierres.
+- Cada trabajador consulta su producción y envía cortes de cuarto en cuarto o solicita adelantos con motivo. El servidor valida identidad, permisos, tarifa y período.
+- La semana empieza el lunes. Las quincenas van del 1 al 15 y del 16 al fin del mes. La moneda es el córdoba. Los importes se redondean al centavo por corte.
+- La hoja privada registra los cambios y genera informes. El APK consulta periódicamente las novedades. Los avisos dependen de Android y de la conectividad.
 
 ## Desarrollo
-Linux x86_64 con Java 21, keytool, curl, zip y unzip. Ejecuta bash build.sh para crear ../output/FincaLasVegas.apk con clave local de prueba. No distribuir el almacén ni usarlo en producción.
-Para probar la interfaz instala Playwright para Python y Chromium en /usr/bin/chromium. Ejecuta python -m http.server 8872 --bind 127.0.0.1 -d assets y en otra terminal python test.py. El puente Android se simula en esta prueba.
+Linux x86_64, Java 21, keytool, curl, zip y unzip. Ejecuta `bash build.sh` para generar `../output/FincaLasVegas.apk`. El script genera una firma de prueba local si falta la anterior. Una firma diferente impide actualizar una instalación existente. No publiques llaves privadas.
+
+Para las pruebas de interfaz instala Playwright para Python y Chromium en /usr/bin/chromium. Ejecuta `python -m http.server 8872 --bind 127.0.0.1 -d assets` y en otra terminal `python test.py` y `python prueba.py`. Simulan el puente de Android y los servicios de Google. No sustituyen una prueba de la implementación real.

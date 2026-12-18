@@ -1,0 +1,66 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import json,sys
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ server=b.new_page()
+ server.goto('http://127.0.0.1:8872/index.html')
+ server.evaluate("""()=>{
+ const store={activation:'secret',secret:'test'},log=[]
+ const PropertiesService={getScriptProperties:()=>({getProperty:k=>store[k],deleteProperty:k=>delete store[k]})}
+ const CacheService={getScriptCache:()=>({get:()=>0,remove:()=>{},put:()=>{}})}
+ const Utilities={getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:s=>s,base64EncodeWebSafe:s=>btoa(s),formatDate:()=>new Date(Date.now()-21600000).toISOString().slice(0,10)}
+ const SpreadsheetApp={flush:()=>{},openById:()=>({getSheetByName:()=>({getLastRow:()=>log.length+1,appendRow:r=>log.push(r),getRange:()=>({getValues:()=>log})})})}
+ const LockService={getScriptLock:()=>({waitLock:()=>{},hasLock:()=>false})}
+ const ContentService={MimeType:{},createTextOutput:s=>({setMimeType:()=>s})}
+ """+Path('Finca.gs').read_text()+"""
+ window.post=r=>doPost({postData:{contents:r}})
+ }""")
+ errors=[]
+ def client():
+  p=b.new_page(viewport={'width':375,'height':780})
+  p.on('pageerror',lambda e: errors.append(str(e)))
+  p.add_init_script("""let stored='null';window.Phone={cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
+  p.goto('http://127.0.0.1:8872/index.html')
+  return p.evaluate
+ def send(ev,js):
+  ev(js)
+  r=ev('sent')
+  v=server.evaluate('r=>post(r)',r)
+  assert 'error' not in json.loads(v),v[:130]
+  ev('v=>receive(v)',v)
+  return r
+ a=client()
+ send(a,"login(true);code.value='secret';pass.value='1234567890';enter(true)")
+ data=json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv)>1 else [['Prueba',1,2,3],['Otra',0,1,0]]
+ a('tab=2;render()')
+ send(a,'ingest('+json.dumps(json.dumps(data))+')')
+ assert a('workers().length')==len(data)
+ send(a,'batch()')
+ pwd=a('document.querySelector("td:nth-child(3)").textContent')
+ a('render()')
+ w=client()
+ send(w,"user.value='cafe001';pass.value='"+pwd+"';enter(false)")
+ send(w,"fresh.value='abcdefg123';renew()")
+ assert w('db.users.length')==1
+ denied=w("JSON.stringify({id:db.id,token:db.token,key:key(),op:'toggle',target:db.id})")
+ assert 'error' in json.loads(server.evaluate('r=>post(r)',denied))
+ w("q.value=1.1;record('Corte')")
+ assert w('queued().length')==0
+ w("""q.value=3.25;record('Corte');receive(JSON.stringify({error:'offline',retry:true}))""")
+ assert w('queued().length')==1
+ r=send(w,'flush()')
+ assert len(json.loads(server.evaluate('r=>post(r)',r))['events'])==1
+ send(w,"tab=1;render();amount.value=100;note.value='Prueba';record('Adelanto')")
+ send(a,'flush(true)')
+ send(a,'decide(1,true)')
+ send(a,'decide(0,true)')
+ assert a('totals(db.events).net')==27625
+ send(a,'decide(0,true)')
+ assert a('totals(db.events).net')==17625
+ send(a,"tab=4;render();closePeriod()")
+ send(w,'flush(true)')
+ assert w('db.closes[0].lines[0].net')==17625
+ assert w('document.body.scrollWidth')<=375
+ assert not errors,errors
+ print('OK cloud')

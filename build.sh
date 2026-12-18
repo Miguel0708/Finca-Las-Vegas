@@ -15,7 +15,7 @@ unzip -oq a.zip aapt2
 chmod +x aapt2
 test -f test.p12 || keytool -genkeypair -alias finca -keystore test.p12 -storepass pruebas123 -keyalg RSA -validity 3650 -dname CN=Prueba
 java -jar ecj.jar -17 -cp sig.jar -d . ../Sign.java
-java -jar ecj.jar -1.8 -proc:none -cp api.jar -d classes ../Main.java
+java -jar ecj.jar -1.8 -proc:none -cp api.jar -d classes ../Main.java ../Poll.java
 java -cp dx.jar com.android.dx.command.Main --dex --output=classes.dex classes
 ./aapt2 compile --dir ../res -o res.zip
 ./aapt2 link -I api.jar --manifest ../AndroidManifest.xml -A ../assets -o raw.apk res.zip

@@ -31,4 +31,29 @@ public class Main extends Activity{
  NotificationManager n=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
  n.createNotificationChannel(new NotificationChannel("avisos","Avisos",3));
  n.notify(1,new Notification.Builder(this,"avisos").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Finca Las Vegas").setContentText(msg).build());}
+ @JavascriptInterface public void local(final boolean old){w.post(new Runnable(){public void run(){w.loadUrl(old?"file:///android_asset/local.html":"file:///android_asset/index.html");}});}
+ @JavascriptInterface public String cache(){return getSharedPreferences("cloud",0).getString("state","null");}
+ @JavascriptInterface public boolean store(String state,String auth,String signal){
+  SharedPreferences p=getSharedPreferences("cloud",0);
+  boolean changed=!p.getString("auth","").equals(auth);
+  boolean ok=p.edit().putString("state",state).putString("auth",auth).putString("signal",signal).commit();
+  if(changed){
+   android.app.job.JobScheduler js=(android.app.job.JobScheduler)getSystemService(JOB_SCHEDULER_SERVICE);
+   if(auth.isEmpty())js.cancel(7);
+   else js.schedule(new android.app.job.JobInfo.Builder(7,new ComponentName(this,Poll.class)).setRequiredNetworkType(1).setPeriodic(900000).build());
+  }return ok;
+ }
+ @JavascriptInterface public boolean configureUrl(String url){
+  SharedPreferences p=getSharedPreferences("cloud",0);
+  return Poll.valid(url)&&(url.equals(p.getString("url",""))||p.getString("url","").isEmpty())&&p.edit().putString("url",url).commit();
+ }
+ @JavascriptInterface public void call(final String body){
+  new Thread(new Runnable(){public void run(){
+   String result;
+   try{result=new org.json.JSONObject(Poll.fetch(Poll.endpoint(Main.this),body)).toString();}
+   catch(Exception e){result="setup".equals(e.getMessage())?"{\"error\":\"La finca todavía no está vinculada\"}":"{\"error\":\"Sin conexión o servicio indisponible\",\"retry\":true}";}
+   final String data=result;
+   w.post(new Runnable(){public void run(){if(!isDestroyed())w.evaluateJavascript("receive("+org.json.JSONObject.quote(data)+")",null);}});
+  }}).start();
+ }
 }
