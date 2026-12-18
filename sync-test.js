@@ -21,3 +21,28 @@ for(const week of [null,'2026-12-14']){
  set(4);cells[0][col]=5;assert.throws(sync);assert.equal(cells[0][col],5)
 }
 console.log('OK Hoja1 y semana, ida, vuelta y conflicto')
+const anchor='2026-12-14'
+d.calendar={starts:[null,null,null,null,anchor,'2026-12-21']}
+assert.equal(ctx.cycle140('2026-12-27',anchor),anchor)
+assert.equal(ctx.cycle140('2027-01-10',anchor),'2026-12-28')
+assert.equal(ctx.cycle140('2027-01-11',anchor),'2027-01-11')
+assert.equal(ctx.historyDate140(d,4),'2026-12-17')
+assert.equal(ctx.historyDate140(d,7),'2026-12-21')
+const grid=users.map(u=>['','',u.name,'','',...Array(13).fill('')])
+const sheet={getSheetId:()=>99,getName:()=> 'Prueba',getRange:(r,c)=>({
+ getValues:()=>grid,getFormulas:()=>grid.map(row=>row.map(()=>'')),getFormula:()=>'',
+ getValue:()=>grid[r-8][c-1],setValue:v=>grid[r-8][c-1]=v})}
+d.events=[]
+for(const u of users)u.days.fill(0)
+users[0].days.fill(5,4,7)
+props.grid99=JSON.stringify(users.map(u=>u.days.slice(1,13)))
+ctx.mirror130(sheet,users,d,null)
+assert.deepEqual(users[0].days.slice(4,7),[0,0,0])
+assert.deepEqual(grid[0].slice(8,11),['','',''])
+ctx.Utilities.formatDate=()=>'2027-01-09'
+d.events=[{id:users[0].id,date:'2027-01-04',type:'Corte',status:'Confirmado',q:2.25,price:8500}]
+grid[1][10]=3.75
+ctx.mirror130(sheet,users,d,'2026-12-28',true)
+assert.equal(grid[0][12],2.25)
+assert.equal(JSON.parse(logs.at(-1)[4]).event.date,'2027-01-02')
+console.log('OK ceros, lunes, quincena y cambio de año')

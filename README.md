@@ -1,12 +1,12 @@
-# Finca Las Vegas · Android 1.3.1
+# Finca Las Vegas · Android 1.4.0
 
-[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.3.1.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
+[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.4.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
 
-Versión piloto para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
+Aplicación para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
 
 - La cuenta jefe configura precios y límites, administra el equipo y confirma desembolsos, descuentos, pagos y cierres.
 - Cada trabajador consulta su producción y envía cortes de cuarto en cuarto o solicita adelantos con motivo. El servidor valida identidad, permisos, tarifa y período.
-- La semana empieza el lunes. Las quincenas van del 1 al 15 y del 16 al fin del mes. La moneda es el córdoba. Los importes se redondean al centavo por corte.
+- La semana empieza el lunes. Con el calendario conectado, las quincenas se cuentan cada dos lunes desde F7 de Hoja1. La moneda es el córdoba. Los importes se redondean al centavo por corte.
 - La hoja privada registra los cambios y genera informes. El APK consulta periódicamente las novedades. Los avisos dependen de Android y de la conectividad.
 
 ## Desarrollo

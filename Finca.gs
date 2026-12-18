@@ -6,7 +6,7 @@ const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature
 const today=()=>Utilities.formatDate(new Date(),'America/Managua','yyyy-MM-dd')
 function check(ok,msg){if(!ok)throw new Error('!'+(msg||'Datos inválidos'))}
 function book(){return SpreadsheetApp.openById(props().getProperty('book'))}
-function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addItem('Fechas de cosecha','calendario131').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addItem('Leer Hoja1 sin escribir en 26-27','leer140').addItem('Fechas de cosecha','calendario131').addToUi()}
 function instalar(){
  const ss=SpreadsheetApp.getActive(),p=props(),ui=SpreadsheetApp.getUi()
  if(!p.getProperty('book')){
@@ -62,7 +62,7 @@ function informes(){
  put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
  put('Auditoría',['Fecha UTC','Usuario','Operación','Afectado','Referencia'],d.audit.map(a=>[a.time,a.actor,a.op,a.target,a.key]))
 }
-function periodKey(s){return s.slice(0,7)+(Number(s.slice(-2))<=15?'A':'B')}
+function periodKey(s,d){if(d.calendar&&s>=d.calendar.starts[4])return cycle140(s,d.calendar.starts[4]);return s.slice(0,7)+(Number(s.slice(-2))<=15?'A':'B')}
 function balance(events,id){
  const l={id,q:0,gross:0,advance:0,discount:0,paid:0}
  for(const e of events)if(e.id===id&&e.status==='Confirmado'){
@@ -72,7 +72,7 @@ function balance(events,id){
 function validDate(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().startsWith(s)}
 function trim(s){check(typeof s==='string'&&s.trim()&&s.length<=140);return s.trim()}
 function proof(p){check(typeof p==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(p));return sign('clave:'+p)}
-function change(d,a,r){
+function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
  const make=(name,i)=>({name:trim(name),id:'cafe'+String(d.users.length+i).padStart(3,'0'),off:true})
@@ -92,7 +92,7 @@ function change(d,a,r){
    e.note=trim(r.note)
    if(admin)check(e.c<=balance(d.events,u.id).net,'Saldo insuficiente')
    else{
-    check(e.c>=cfg.min&&e.c<=cfg.max&&d.events.filter(v=>v.id===a&&v.type===t&&v.status!=='Rechazado'&&periodKey(v.requested||v.date)===periodKey(now)).length<cfg.limit,'Límite de adelantos')
+    check(e.c>=cfg.min&&e.c<=cfg.max&&d.events.filter(v=>v.id===a&&v.type===t&&v.status!=='Rechazado'&&periodKey(v.requested||v.date,d)===periodKey(now,d)).length<cfg.limit,'Límite de adelantos')
     e.status='Pendiente';e.requested=now
    }
   }
@@ -123,6 +123,8 @@ function change(d,a,r){
   check(u&&!u.hidden&&u.id!=='jefe'&&typeof q==='number'&&Number.isInteger(q*4)&&q>=0&&q<=1000,'Usa cuartos de lata')
   if(Number.isInteger(r.col)){
    check(u.days&&[1,2,3,4,5,6,7,8,9,10,11,12].includes(r.col)&&u.days[r.col]===r.before,'Dato cambiado. Sincroniza.')
+   const date=historyDate140(d,r.col)
+   if(date){check(date<=now||q===0||fromSheet,'No se permiten cortes futuros');open(date)}
    const days=u.days.slice();days[r.col]=q
    return {users:[{id:u.id,days,history:[u.history[0],u.history[1],days.reduce((a,b)=>a+b,0)]}],col:r.col,before:r.before}
   }
@@ -246,7 +248,7 @@ function api(r){
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,format:130,datesEnabled:true,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:130,datesEnabled:true,release:140,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
  const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
@@ -295,12 +297,24 @@ function sync130(){
   check(d.roster,'Falta importar Cosecha130.json desde la app.')
   const users=ordered130(d).filter(u=>u.position!=null)
   check(users.length===43)
-  const sheets=ss.getSheets(),weeks=new Set([monday130(today())])
+  const sheets=ss.getSheets(),weeks=new Set()
+  const anchor=d.calendar&&d.calendar.starts[4]
+  if(anchor)check(date130(anchor,7)===d.calendar.starts[5],'Revisa los lunes consecutivos de Hoja1')
   for(const e of d.events)if(e.type==='Corte'&&e.status==='Confirmado')weeks.add(monday130(e.date))
   for(const s of sheets)if(/^Semana \d{4}-\d\d-\d\d$/.test(s.getName())&&p.getProperty('grid'+s.getSheetId()))weeks.add(s.getName().slice(7))
   const issues=[]
   try{mirror130(ss.getSheetByName('Hoja1'),users,d,null)}catch(e){issues.push(e.message)}
+  if(anchor){
+   const template=ss.getSheetByName('Hoja1')
+   let previous=template
+   for(let start=date130(anchor,14);start<=today();start=date130(start,14)){
+    const sh=createPeriod140(ss,template,users,d,start,previous)
+    previous=sh
+    try{mirror130(sh,users,d,start,true)}catch(e){issues.push(e.message)}
+   }
+  }
   for(const week of weeks){
+   if(anchor&&week>=anchor)continue
    if(d.calendar&&d.calendar.starts.includes(week))continue
    let sh=ss.getSheetByName('Semana '+week)
    if(!sh){
@@ -316,26 +330,28 @@ function sync130(){
   check(!issues.length,issues.join(' · '))
  }finally{SpreadsheetApp.flush();lock.releaseLock()}
 }
-function mirror130(sh,users,d,week){
- const first=week?2:8,range=sh.getRange(first,1,43,week?8:18),data=range.getValues(),formulas=range.getFormulas()
+function mirror130(sh,users,d,week,period=false){
+ const legacy=week&&!period
+ const first=legacy?2:8,range=sh.getRange(first,1,43,legacy?8:18),data=range.getValues(),formulas=range.getFormulas()
  const p=props(),key='grid'+sh.getSheetId(),saved=p.getProperty(key)
  check(saved||!week,'Ya existe una pestaña sin vincular. Revisa '+sh.getName())
  const last=saved?JSON.parse(saved):d.baseline.map(row=>row.slice())
  const pending=[],write=[],errors=[]
  users.forEach((u,i)=>{
-  check(week?data[i][0]===u.id:String(data[i][2]).trim()===u.name,'Orden distinto en '+sh.getName()+' fila '+(first+i))
+  check(legacy?data[i][0]===u.id:String(data[i][2]).trim()===u.name,'Orden distinto en '+sh.getName()+' fila '+(first+i))
   last[i].forEach((base,j)=>{
-   const col=week?3+j:6+j+(j>=6?1:0),raw=data[i][col-1],sheet=raw===''?0:raw
-   const date=week?date130(week,j):null
+   const col=legacy?3+j:6+j+(j>=6?1:0),raw=data[i][col-1],sheet=raw===''?0:raw
+   const date=week?date130(week,j+(period&&j>=6?1:0)):null
    const events=week?d.events.filter(e=>e.id===u.id&&e.date===date&&e.type==='Corte'&&e.status==='Confirmado'):[]
    const app=week?events.reduce((n,e)=>n+e.q,0):u.days[j+1]
+   if(period&&date>today()&&sheet!==0){errors.push(sh.getName()+' fecha futura '+date);return}
    if(sheet===app){last[i][j]=app;return}
    const at=sh.getName()+' '+String.fromCharCode(64+col)+(first+i)
    if(formulas[i][col-1]||sheet!==base&&app!==base){errors.push(at);return}
    if(sheet===base)write.push({i,j,col,app,base})
    else try{
     const r={op:'correct',key:uuid(),target:u.id,q:sheet,before:app,date,col:week?null:j+1,price:events.length?events[0].price:d.cfg.price}
-    const x=change(d,'jefe',r)
+    const x=change(d,'jefe',r,true)
     if(x.users)Object.assign(u,x.users[0])
     pending.push([new Date().toISOString(),'Sheets','correct',r.key,JSON.stringify(x)])
     last[i][j]=sheet
@@ -349,7 +365,7 @@ function mirror130(sh,users,d,week){
  for(const w of write){
   const cell=sh.getRange(first+w.i,w.col)
   if((cell.getValue()||0)!==w.base||cell.getFormula())continue
-  cell.setValue(w.app);last[w.i][w.j]=w.app
+  if(w.app===0)cell.clearContent();else cell.setValue(w.app);last[w.i][w.j]=w.app
  }
  SpreadsheetApp.flush()
  p.setProperty(key,JSON.stringify(last))
@@ -410,4 +426,59 @@ function detalle131(d,blocks,starts){
  })
  check(other.reduce((a,b)=>a+b,0)===d.priorOther,'El historial externo cambió. Revisa octubre y noviembre.')
  return {users,calendar:{starts,other}}
+}
+
+function cycle140(day,anchor){
+ return date130(anchor,14*Math.floor((Date.parse(day)-Date.parse(anchor))/1209600000))
+}
+function historyDate140(d,col){
+ return d.calendar&&date130(d.calendar.starts[col<=6?4:5],(col-1)%6)
+}
+function createPeriod140(ss,template,users,d,start,previous){
+ const p=props(),name='Quincena '+start
+ const existing=ss.getSheetByName(name)
+ if(existing){
+  check(p.getProperty('period'+existing.getSheetId())===start,'Pestaña no registrada: '+name+'. Verifica antes de sincronizar.')
+  return existing
+ }
+ check(users.length===43&&template.getRange('C8:C50').getValues().every((r,i)=>String(r[0]).trim()===users[i].name),'Revisa el orden de Hoja1')
+ const sh=ss.insertSheet(name,{template:template})
+ sh.getRangeList(['E8:K51','M8:S51','X8:X51','AA8:AA51','F54','H54','J54','M54','O54','Q54']).clearContent()
+ sh.getRange('V8:V51').setValue(d.cfg.price/100)
+ sh.getRange('T53').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T53+U52")
+ sh.getRange('T56').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T56+L56")
+ for(let j=0;j<12;j++)sh.getRange(7,6+j+(j>=6?1:0)).setNote(date130(start,j+(j>=6?1:0)))
+ SpreadsheetApp.flush()
+ const id=sh.getSheetId()
+ p.setProperty('grid'+id,JSON.stringify(users.map(()=>Array(12).fill(0))))
+ p.setProperty('period'+id,start)
+ return sh
+}
+
+function leer140(){
+ const ui=SpreadsheetApp.getUi()
+ if(ui.alert('Recargar Hoja1','Se reemplazarán en la base las cantidades de Hoja1, incluso cambios de la app sin enviar a 26-27. No se modificará el Excel. ¿Continuar?',ui.ButtonSet.YES_NO)!==ui.Button.YES)return
+ const lock=LockService.getScriptLock();lock.waitLock(25000)
+ try{
+  const p=props(),d=state(),users=ordered130(d).filter(u=>u.position!=null)
+  const sh=SpreadsheetApp.openById(p.getProperty('source130')).getSheetByName('Hoja1')
+  check(users.length===43&&d.roster&&sh,'Revisa el vínculo y el equipo')
+  const data=sh.getRange('A8:R50').getValues()
+  const updates=users.map((u,i)=>{
+   check(String(data[i][2]).trim()===u.name,'Revisa fila '+(i+8))
+   const days=u.days.slice()
+   for(let j=1;j<=12;j++){
+    const raw=data[i][4+j+(j>6?1:0)],q=raw===''?0:raw
+    check(typeof q==='number'&&Number.isInteger(q*4)&&q>=0&&q<=1000,'Cantidad inválida en fila '+(i+8))
+    const date=historyDate140(d,j)
+    if(date&&q!==days[j])check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+    days[j]=q
+   }
+   return {id:u.id,days,history:[u.history[0],u.history[1],days.reduce((a,b)=>a+b,0)]}
+  })
+  book().getSheetByName('Registro').appendRow([new Date().toISOString(),'jefe','lectura',uuid(),JSON.stringify({users:updates})])
+  SpreadsheetApp.flush()
+  p.setProperty('grid'+sh.getSheetId(),JSON.stringify(updates.map(u=>u.days.slice(1,13))))
+ }finally{lock.releaseLock()}
+ ui.alert('Hoja1 leída. Pulsa Sincronizar ahora en el teléfono.')
 }
