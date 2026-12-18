@@ -33,6 +33,14 @@ with sync_playwright() as pw:
  a=client()
  send(a,"login(true);code.value='secret';pass.value='1234567890';enter(true)")
  data=json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv)>1 else [['Prueba',1,2,3],['Otra',0,1,0]]
+ a("logout();user.value='jefe';pass.value='1234567890';enter(false)")
+ assert a("pending===null && !db")
+ a("user.value='Miguel R';pass.value='incorrecta';enter(false)")
+ wrong=server.evaluate('r=>post(r)',a('sent'))
+ assert 'error' in json.loads(wrong)
+ a('v=>receive(v)',wrong)
+ send(a,"user.value='  MIGUEL   r ';pass.value='1234567890';enter(false)")
+ assert a("boss() && document.body.innerText.includes('Miguel R')")
  a('tab=2;render()')
  send(a,'ingest('+json.dumps(json.dumps(data))+')')
  assert a('workers().length')==len(data)
@@ -62,5 +70,7 @@ with sync_playwright() as pw:
  send(w,'flush(true)')
  assert w('db.closes[0].lines[0].net')==17625
  assert w('document.body.scrollWidth')<=375
+ send(a,"logout();user.value='Miguel R';pass.value='1234567890';enter(false)")
+ assert a("boss() && db.closes[0].lines[0].net===17625")
  assert not errors,errors
  print('OK cloud')

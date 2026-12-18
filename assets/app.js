@@ -1,4 +1,11 @@
 'use strict'
+// El identificador estable conserva la cuenta, el historial y la derivación de la clave.
+const adminLogin='Miguel R'
+function accountId(value){
+ const entered=value.trim().replace(/\s+/g,' ').toLowerCase()
+ if(entered===adminLogin.toLowerCase())return 'jefe'
+ return /^cafe[0-9]+$/.test(entered)?entered:''
+}
 const $=id=>document.getElementById(id), val=id=>$(id).value.trim(), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const cash=c=>'C$ '+(c/100).toFixed(2), qty=n=>n.toFixed(2), sum=(a,f)=>a.reduce((t,r)=>t+f(r),0)
 const day=(d=new Date())=>[d.getFullYear(),('0'+(d.getMonth()+1)).slice(-2),('0'+d.getDate()).slice(-2)].join('-')
@@ -11,15 +18,15 @@ function save(){if(!Phone.save(JSON.stringify(db))){alert('Error de almacenamien
 function password(u,p){u.salt=random();u.hash=Phone.hash(p,u.salt)}
 function login(){
  me=null;selected=-1;tab=0
- show(card('<h2>'+(db.users.length?'Bienvenido':'Configura tu finca')+'</h2>'+(db.users.length?field('user','Usuario'):'<p>Crea la contraseña del jefe. Tu usuario será <b>jefe</b>.</p>')+field('pass','Contraseña · mínimo 8 caracteres','password')+btn(db.users.length?'Entrar':'Crear cuenta de jefe','enter()'))+'<aside>Versión de prueba · Datos guardados solo en este teléfono. Usa el mismo equipo para ambas cuentas.</aside>')
+ show(card('<h2>'+(db.users.length?'Bienvenido':'Configura tu finca')+'</h2>'+(db.users.length?field('user','Usuario'):'<p>Crea la contraseña del jefe. Tu usuario será <b>'+adminLogin+'</b>.</p>')+field('pass','Contraseña · mínimo 8 caracteres','password')+btn(db.users.length?'Entrar':'Crear cuenta de jefe','enter()'))+'<aside>Versión de prueba · Datos guardados solo en este teléfono. Usa el mismo equipo para ambas cuentas.</aside>')
 }
 function enter(){
  let p=val('pass')
  if(!db.users.length){
  if(p.length<8)return alert('Usa 8 caracteres o más')
- let u={id:'jefe',name:'Administrador'};password(u,p);db.users.push(u);save();Phone.enable()
+ let u={id:'jefe',name:adminLogin};password(u,p);db.users.push(u);save();Phone.enable()
  }else{
- let u=db.users.find(x=>x.id===val('user').toLowerCase())
+ let u=db.users.find(x=>x.id===accountId(val('user')))
  if(!u||u.off||Phone.hash(p,u.salt)!==u.hash)return alert('Acceso denegado')
  me=u
  }
@@ -119,6 +126,6 @@ function fraction(x){$('q').value=(Math.floor(Number(val('q')))+x).toFixed(2)}
 function render(){
  let labels=boss()?['Resumen','Revisar','Equipo','Ajustes']:['Resumen','Adelantos']
  let body=tab===0?dashboard():tab===2?team():tab===3?settings():boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
- show('<small>'+esc(me.name)+' · '+me.id+'</small><nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','login()',true))
+ show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','login()',true))
 }
 login()

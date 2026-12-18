@@ -1,4 +1,11 @@
 'use strict'
+// El identificador estable conserva la cuenta, el historial y la derivación de la clave.
+const adminLogin='Miguel R'
+function accountId(value){
+ const entered=value.trim().replace(/\s+/g,' ').toLowerCase()
+ if(entered===adminLogin.toLowerCase())return 'jefe'
+ return /^cafe[0-9]+$/.test(entered)?entered:''
+}
 const $=id=>document.getElementById(id), val=id=>$(id).value.trim(), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const cash=c=>'C$ '+(c/100).toFixed(2), qty=n=>n.toFixed(2), sum=(a,f)=>a.reduce((t,r)=>t+f(r),0)
 const day=(d=new Date(Date.now()-21600000))=>[d.getUTCFullYear(),('0'+(d.getUTCMonth()+1)).slice(-2),('0'+d.getUTCDate()).slice(-2)].join('-')
@@ -91,7 +98,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe':'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+(setup?'':card('<details><summary>Vinculación manual para pruebas</summary>'+field('testUrl','Solo para pruebas · URL /exec del jefe')+btn('Vincular teléfono de prueba','testLink()',true)+'</details>'))+'<aside>Versión 1.0.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+(setup?'':card('<details><summary>Vinculación manual para pruebas</summary>'+field('testUrl','Solo para pruebas · URL /exec del jefe')+btn('Vincular teléfono de prueba','testLink()',true)+'</details>'))+'<aside>Versión 1.0.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function testLink(){
  if(confirm('Vincula únicamente un teléfono de prueba a una dirección del jefe verificada. La dirección queda fija en este dispositivo.'))alert(Phone.configureUrl(val('testUrl'))?'Teléfono vinculado':'Dirección inválida o dispositivo ya vinculado')
@@ -104,10 +111,10 @@ function logout(force=false){
  delete session.db;db=me=null;save();say('');login()
 }
 function enter(setup){
- let id=setup?'jefe':val('user').toLowerCase(),p=val('pass')
+ let id=setup?'jefe':accountId(val('user')),p=val('pass')
  if(!id||!p||setup&&(p.length<10||!val('code')))return alert('Revisa los campos')
  if(setup&&val('url')&&!Phone.configureUrl(val('url')))return alert('URL incorrecta o distinta de la guardada')
- send({op:setup?'activate':'login',id,pass:proof(p,id),activation:setup?val('code'):''},()=>{Phone.enable();render();flush()})
+ send({op:setup?'activate':'login',id,loginName:id==='jefe'?adminLogin:id,pass:proof(p,id),activation:setup?val('code'):''},()=>{Phone.enable();render();flush()})
 }
 function passwordScreen(){
  screen='password';show(card(field('fresh','Nueva contraseña · mínimo 10 caracteres','password')+btn('Guardar','renew()')+btn('Volver','render()',true)))
@@ -179,7 +186,7 @@ function render(){
  screen='main'
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas']:['Resumen','Adelantos','Planillas']
  const body=tab===labels.length-1?payroll():tab===0?dashboard():tab===2?team():tab===3?settings()+card('<h2>Nube</h2>Google Sheets · '+esc(session.last)+'<br>Versión del registro · '+db.version+btn('Probar conexión','flush(true)',true)+btn('Cambiar mi contraseña','passwordScreen()',true))+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
- show('<small>'+esc(me.name)+' · '+me.id+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+btn('Sincronizar ahora','flush(true)',true)+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+btn('Sincronizar ahora','flush(true)',true)+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
  if(!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]'))return

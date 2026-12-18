@@ -1,5 +1,11 @@
 # Guía de la nube · Finca Las Vegas 1.0.0
 
+## Parche incluido en 1.0.0
+
+Actualiza el APK sin desinstalar y entra con **Miguel R** y la contraseña que ya tenías. Si la cuenta ya está activa, omite la activación. El código interno de Android aumenta a 10001. No se crea otra cuenta.
+
+El APK funciona con el script anterior, que todavía acepta accesos de clientes antiguos. Para que la hoja Usuarios muestre el nuevo nombre y el servidor exija el nuevo usuario al iniciar sesión, sustituye el código de tu proyecto por Finca.gs actualizado. Guarda y selecciona Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar en la misma implementación. Conserva la URL. Usa Finca → Actualizar informes. El identificador interno jefe se mantiene en Registro y Auditoría. Las sesiones abiertas conservan su vigencia.
+
 ## 1. Preparar una vez en una computadora
 
 1. Abre con tu cuenta de propietario la hoja nueva y privada de la finca. En Compartir confirma que el acceso general sea Restringido y que solo haya administradores de confianza. Conserva aparte la hoja de cosecha original y el archivo de BrisaPOS.
@@ -17,7 +23,7 @@ La URL será pública. Cualquier persona podrá enviar peticiones y consumir cuo
 ## 3. Activar al jefe y conectar al equipo
 
 1. Instala el APK de la versión 1.0.0 en el teléfono del jefe. Si Android solicita permitir instalaciones desde esa fuente, verifica el origen del APK y retira después ese permiso. Si tienes la versión previa, actualiza sin desinstalarla para conservar los datos locales.
-2. Abre **Primera activación del jefe**. Pega la URL /exec y el código privado. Elige una contraseña única de al menos 10 caracteres y guárdala en un gestor. No hay recuperación automática del jefe. El usuario es **jefe**. Si se interrumpió la respuesta tras activar, intenta iniciar sesión antes de repetir.
+2. Abre **Primera activación del jefe**. Pega la URL /exec y el código privado. Elige una contraseña única de al menos 10 caracteres y guárdala en un gestor. No hay recuperación automática del jefe. El usuario es **Miguel R**. Si se interrumpió la respuesta tras activar, intenta iniciar sesión antes de repetir.
 3. Para configurar todos los celulares, [edita nube.txt](https://github.com/Miguel0708/Finca-Las-Vegas/edit/main/nube.txt) en tu repositorio. Sustituye PENDIENTE por la URL /exec en una sola línea y confirma el cambio en main. También puedes enviar únicamente esa URL al desarrollador para que la publique. Nunca pongas allí el código, contraseñas, tokens, archivos de la finca ni direcciones privadas de la hoja.
 4. El APK consulta el archivo público de GitHub en la primera conexión y conserva la dirección en el teléfono. Puede haber unos minutos de caché. Protege la cuenta GitHub con verificación en dos pasos y revisa quién tiene escritura. Una modificación maliciosa de la URL podría redirigir los accesos de instalaciones nuevas. Para actualizar el script utiliza **Implementar → Gestionar implementaciones → Editar → Nueva versión** conservando la misma URL.
 5. Los trabajadores instalan el mismo APK. Con internet ingresan únicamente usuario y contraseña temporal. Deben elegir una nueva clave y permitir los avisos. Cada sesión dura siete días. Usa bloqueo de pantalla, ya que el teléfono conserva una copia local mientras la sesión sigue activa.

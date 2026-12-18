@@ -1,4 +1,5 @@
 // Script vinculado a una hoja privada. V8, zona horaria de Nicaragua.
+const adminLogin='Miguel R'
 const props=()=>PropertiesService.getScriptProperties()
 const uuid=()=>Utilities.getUuid().replace(/-/g,'')
 const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s,props().getProperty('secret')))
@@ -50,7 +51,7 @@ function informes(){
   sh.getRange(1,1,1,header.length).setBackground('#123c31').setFontColor('white').setFontWeight('bold')
   sh.setFrozenRows(1);sh.autoResizeColumns(1,header.length)
  }
- put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],d.users.map(u=>[u.id,u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
+ put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],d.users.map(u=>[u.id==='jefe'?adminLogin:u.id,u.id==='jefe'?adminLogin:u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
  for(const t of ['Corte','Adelanto','Descuento','Pago'])put(t+'s',['Fecha','Usuario','Latas','C$ por lata','C$ importe','Estado','Motivo','Respuesta','Referencia'],d.events.filter(e=>e.type===t).map(e=>[e.date,e.id,e.q||'',e.price/100,e.c/100,e.status,e.note,e.reply||'',e.key]))
  put('Configuración',['C$ por lata','Mínimo C$','Máximo C$','Solicitudes','Revisión'],[[d.cfg.price/100,d.cfg.min/100,d.cfg.max/100,d.cfg.limit,d.cfg.review]])
  put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
@@ -144,11 +145,11 @@ function api(r){
  const token=(v,t)=>t+'.'+sign('sesion:'+a+':'+v.rev+':'+t)
  if(r.op==='activate'){
   check(admin&&!d.users.length&&p.getProperty('activation')&&r.activation===p.getProperty('activation'),'Activación inválida o ya realizada')
-  u={id:a,name:'Administrador',rev:uuid(),hash:proof(r.pass)};x={users:[u]}
+  u={id:a,name:adminLogin,rev:uuid(),hash:proof(r.pass)};x={users:[u]}
  }else if(r.op==='login'){
   const cache=CacheService.getScriptCache(),key='fail:'+a,n=Number(cache.get(key)||0)
   check(n<6,'Espera 10 minutos antes de reintentar')
-  if(!u||u.off||u.hash!==proof(r.pass)){cache.put(key,String(n+1),600);check(false,'Acceso denegado')}
+  if(!u||u.off||(admin&&r.loginName!==adminLogin)||u.hash!==proof(r.pass)){cache.put(key,String(n+1),600);check(false,'Acceso denegado')}
   cache.remove(key)
  }else{
   expiry=Number(String(r.token).split('.')[0])
@@ -167,7 +168,7 @@ function api(r){
  const v=x?state():d
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
- const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,enabled:!!hash}))
+ const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
  return {...out,...v.cfg,users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
