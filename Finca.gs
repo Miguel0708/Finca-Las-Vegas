@@ -6,7 +6,7 @@ const sign=s=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature
 const today=()=>Utilities.formatDate(new Date(),'America/Managua','yyyy-MM-dd')
 function check(ok,msg){if(!ok)throw new Error('!'+(msg||'Datos inválidos'))}
 function book(){return SpreadsheetApp.openById(props().getProperty('book'))}
-function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Finca').addItem('Preparar nube','instalar').addItem('Actualizar informes','informes').addItem('Respaldo ahora','respaldo').addItem('Vincular 26-27','vincular130').addItem('Sincronizar 26-27','sync130').addItem('Fechas de cosecha','calendario131').addToUi()}
 function instalar(){
  const ss=SpreadsheetApp.getActive(),p=props(),ui=SpreadsheetApp.getUi()
  if(!p.getProperty('book')){
@@ -35,6 +35,7 @@ function state(){
   const x=JSON.parse(json)
   d.keys.add(key)
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
+  if(x.calendar)d.calendar=x.calendar
   if(x.roster){d.baseline=x.users.filter(u=>u.days).map(u=>u.days.slice(1,13));d.roster=true;d.priorOther=x.priorOther}
   if(x.replaceKeys)d.events=d.events.filter(e=>!x.replaceKeys.includes(e.key))
   if(x.events)d.events.unshift(...x.events)
@@ -75,6 +76,7 @@ function change(d,a,r){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
  const make=(name,i)=>({name:trim(name),id:'cafe'+String(d.users.length+i).padStart(3,'0'),off:true})
+ if(d.calendar&&validDate(r.date)&&(r.op==='daily'||r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)))check(!d.calendar.starts.includes(monday130(r.date)),'Semana importada. Edita la celda en Semana para evitar duplicados.')
  if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
  if(r.op==='record'){
   const t=r.type,u=admin?find(r.target):find(a)
@@ -244,7 +246,7 @@ function api(r){
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
- return {...out,...v.cfg,format:130,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
+ return {...out,...v.cfg,format:130,datesEnabled:true,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
 function signal(d,a){
  const e=d.audit.find(x=>x.actor!==a&&(a==='jefe'||x.target.split(', ').includes(a)||['settings','close'].includes(x.op)))
@@ -299,6 +301,7 @@ function sync130(){
   const issues=[]
   try{mirror130(ss.getSheetByName('Hoja1'),users,d,null)}catch(e){issues.push(e.message)}
   for(const week of weeks){
+   if(d.calendar&&d.calendar.starts.includes(week))continue
    let sh=ss.getSheetByName('Semana '+week)
    if(!sh){
     sh=ss.insertSheet('Semana '+week)
@@ -351,4 +354,60 @@ function mirror130(sh,users,d,week){
  SpreadsheetApp.flush()
  p.setProperty(key,JSON.stringify(last))
  check(!errors.length,'Revisa valores o conflicto en '+errors.join(', '))
+}
+
+// Las fechas de las columnas F y M se confirman una vez por finca.
+function calendario131(){
+ const ui=SpreadsheetApp.getUi(),p=props()
+ check(p.getProperty('source130'),'Primero vincula 26-27.')
+ const answer=ui.prompt('Calendario de Hoja1','Escribe los lunes de F7 y M7 separados por coma en formato AAAA-MM-DD, AAAA-MM-DD.',ui.ButtonSet.OK_CANCEL)
+ if(answer.getSelectedButton()!==ui.Button.OK)return
+ const dates=answer.getResponseText().split(',').map(s=>s.trim())
+ check(dates.length===2&&dates.every(s=>validDate(s)&&monday130(s)===s)&&dates[0]<dates[1],'Indica dos lunes distintos en orden cronológico.')
+ const starts=['2026-10-05','2026-10-12','2026-11-16','2026-11-23',...dates]
+ check(new Set(starts).size===6,'Las semanas no pueden coincidir.')
+ if(ui.alert('Confirma los lunes de las columnas F y M', 'Octubre: 5 y 12 (primer jueves con corte: 8). Noviembre: 16 y 23. Hoja1: '+dates.join(' y ')+'. ¿Aplicar estas fechas?',ui.ButtonSet.YES_NO)!==ui.Button.YES)return
+ const lock=LockService.getScriptLock();lock.waitLock(25000)
+ try{
+  const d=state(),ss=SpreadsheetApp.openById(p.getProperty('source130'))
+  check(d.roster,'Importa Cosecha130.json primero.')
+  const conflict=d.events.find(e=>e.type==='Corte'&&e.status!=='Rechazado'&&starts.includes(monday130(e.date)))
+  check(!conflict,'Ya hay cortes por fecha en '+(conflict||{}).date+'. Revisa la coincidencia antes de vincular.')
+  for(const start of starts){
+   const tab=ss.getSheetByName('Semana '+start)
+   check(!tab||!tab.getRange('C2:H44').getValues().flat().some(Boolean),'Hay cantidades en Semana '+start+'. Revisa esa pestaña antes de continuar.')
+  }
+  const sheets=ss.getSheets()
+  const blocks=['06-10 19-10 2026','16-11 29-11 2026'].map(name=>{
+   const sh=sheets.find(s=>s.getName().trim().replace(/\s+/g,' ')===name)
+   check(sh,'Falta la hoja '+name)
+   const data=sh.getRange(8,3,sh.getLastRow()-7,19).getValues()
+   const stop=data.findIndex(row=>String(row[0]).trim().toUpperCase()==='TOTALES')
+   check(stop>0,'Falta TOTALES en '+name)
+   return data.slice(0,stop).filter(row=>String(row[0]).trim())
+  })
+  const x=detalle131(d,blocks,starts)
+  book().getSheetByName('Registro').appendRow([new Date().toISOString(),'jefe','calendario',uuid(),JSON.stringify(x)])
+  SpreadsheetApp.flush()
+ }finally{lock.releaseLock()}
+ ui.alert('Calendario guardado. Pulsa Sincronizar ahora en el teléfono.')
+}
+function detalle131(d,blocks,starts){
+ const team=ordered130(d).filter(u=>u.position!=null),other=Array(24).fill(0)
+ check(team.length===43,'Revisa las fichas de Hoja1')
+ const users=team.map(u=>({id:u.id,past:Array(24).fill(0)}))
+ blocks.forEach((block,m)=>{
+  const seen=new Set()
+  for(const row of block){
+   const name=String(row[0]).trim().toLowerCase()
+   check(!seen.has(name),'Nombre repetido en el historial: '+name);seen.add(name)
+   const i=team.findIndex(u=>u.name.trim().toLowerCase()===name)
+   const days=[...row.slice(3,9),...row.slice(10,16)].map(v=>v===''?0:v)
+   check(days.every(v=>typeof v==='number'&&v>=0&&Number.isInteger(v*4))&&days.reduce((a,b)=>a+b,0)===row[18],'Revisa el total diario de '+name)
+   days.forEach((v,j)=>{(i<0?other:users[i].past)[12*m+j]+=v})
+  }
+  users.forEach((u,i)=>check(u.past.slice(12*m,12*m+12).reduce((a,b)=>a+b,0)===team[i].history[m],'El acumulado anterior difiere para '+team[i].name))
+ })
+ check(other.reduce((a,b)=>a+b,0)===d.priorOther,'El historial externo cambió. Revisa octubre y noviembre.')
+ return {users,calendar:{starts,other}}
 }

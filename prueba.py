@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  const LockService={getScriptLock:()=>({waitLock:()=>{},hasLock:()=>false})}
  const ContentService={MimeType:{},createTextOutput:s=>({setMimeType:()=>s})}
  """+Path('Finca.gs').read_text()+"""
+ window.loadPast=blocks=>log.push(['test','jefe','calendario','test',JSON.stringify(detalle131(state(),blocks,['2026-10-05','2026-10-12','2026-11-16','2026-11-23','2026-11-30','2026-12-07']))])
  window.post=r=>doPost({postData:{contents:r}})
  }""")
  errors=[]
@@ -65,6 +66,13 @@ with sync_playwright() as pw:
   send(a,'ingest('+json.dumps(fresh)+')')
   assert a('workers().map(u=>u.name)')==[r[0] for r in json.loads(fresh)['rows']]
   assert a("workers().length===43 && harvest().includes('3918.25') && db.users.filter(u=>u.hidden).length===8")
+  if len(sys.argv)>4:
+   server.evaluate('b=>loadPast(b)',json.loads(Path(sys.argv[4]).read_text()))
+   send(a,"flush(true)")
+   for i,n in enumerate(['70.50','70.50','513.25','107.25','2169.25','987.50']):
+    a(f"tab=6;chooseWeek('date',db.calendar.starts[{i}])")
+    assert a("document.querySelector('.week tr:last-child td:nth-child(8)').textContent")==n
+   a("chooseWeek('date',db.calendar.starts[4])")
   a("tab=6;chooseWeek('one');window.prompt=()=>'4.25'")
   send(a,'editCell(1,0)')
   assert a("db.users[1].days[1]===4.25")
