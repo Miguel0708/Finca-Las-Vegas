@@ -1,4 +1,14 @@
-# Finca Las Vegas 1.5.1 · Semana y sincronización
+# Finca Las Vegas 1.6.0 · Semana y sincronización
+
+## Acceso de subjefe en 1.6.0
+
+En la base privada reemplaza Finca.gs, guarda y publica una nueva versión de la implementación existente. Instala la APK sobre la anterior. Conserva la URL, el calendario y los activadores. No vuelvas a importar los trabajadores.
+
+1. Inicia sesión como jefe, sincroniza y abre Ajustes → Subjefe → Crear acceso de subjefe.
+2. Entrega en privado el usuario `subjefe` y la clave temporal. El destinatario configura la misma URL de la nube en su teléfono y cambia la clave al entrar. No compartas el código de activación del jefe ni permisos de Drive.
+3. En Recuento puede ingresar y corregir el total diario de la quincena actual. Guardar jornada registra en la base e intenta enviar a 26-27. Si aparece pendiente, avisa al jefe.
+4. En Registro puede buscar trabajadores y entregar claves de primer acceso. Las claves personales ya establecidas solo las restablece el jefe.
+5. El jefe puede renovar la clave o desactivar el acceso. Ambas acciones invalidan la sesión en el servidor. El rol no recibe montos, pagos, planillas ni ajustes. La cuenta es independiente del listado de trabajadores.
 
 ## Actualización desde 26-27
 
@@ -24,7 +34,7 @@ Pulsa Sincronizar ahora y abre Quincena. Selecciona cualquiera de las seis seman
 
 1. En la hoja privada de la base de datos, elige Finca → Respaldo ahora. Sincroniza los teléfonos. Guarda también una copia del libro 26-27. Limita los permisos de edición a personas autorizadas para modificar salarios.
 2. En Extensiones → Apps Script de la base, reemplaza el código por [Finca.gs](Finca.gs). Guarda. En Implementar → Gestionar implementaciones, edita la implementación existente, selecciona Nueva versión y pulsa Implementar. Conserva la URL /exec. No crees otro jefe.
-3. Instala el APK 1.5.1 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
+3. Instala el APK 1.6.0 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
 4. Si ya vinculaste el archivo y funciona el activador, pasa al punto 5. Recarga la hoja de la base y elige Finca → Vincular 26-27. Pega el enlace de la hoja nativa de Google Sheets llamada 26-27. Autoriza el acceso con la cuenta propietaria. Se genera una copia de ese libro y se programa una sincronización cada cinco minutos. No uses el archivo .xls. Si hay errores durante la vinculación corrige la causa y repite este paso para crear el activador.
 5. Para una actualización inmediata ejecuta Finca → Sincronizar 26-27 en la base y después Sincronizar ahora en el teléfono. Consulta Apps Script → Ejecuciones para ver los errores de sincronización automática.
 

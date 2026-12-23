@@ -3,6 +3,7 @@
 const adminLogin='Miguel R'
 function accountId(value){
  const entered=value.trim().replace(/\s+/g,' ').toLowerCase()
+ if(entered==='subjefe'||entered==='sub jefe')return 'subjefe'
  if(entered===adminLogin.toLowerCase())return 'jefe'
  return /^cafe[0-9]+$/.test(entered)?entered:''
 }
@@ -32,6 +33,10 @@ function registry(){
  $('matches').innerHTML=query?found.map(u=>'<p>'+esc(u.name)+' · '+u.id+(inPeriod(u,start)&&!u.off?' · Ya incluido':btn('Agregar a esta quincena',"send({op:'join',target:'"+u.id+"'})",true))+'</p>').join('')+(found.some(u=>clean(u.name)===query)?'':btn('Crear nuevo y agregar','issue(0)')):''
 }
 function quick(date=day()){
+ if(db.id==='subjefe'&&date<fortnightStart(day())){
+  if($('fastdate'))$('fastdate').value=$('fastdate').defaultValue
+  return say('Solo puedes editar la quincena actual')
+ }
  if(db.release!==150)return alert('Actualiza Finca.gs a 1.5.0 en la base y vuelve a conectar.')
  const monday=period(date,1),k=db.calendar?.starts.indexOf(monday)??-1,i=new Date(date).getUTCDay()-1
  if(!date||date>day()||i<0||k>=0&&k<4){
@@ -78,8 +83,17 @@ function totals(a){
  let ok=a.filter(e=>e.status==='Confirmado'),gross=sum(ok,e=>e.q?e.c:0),amount=t=>sum(ok,e=>e.type===t?e.c:0),advance=amount('Adelanto'),discount=amount('Descuento'),paid=amount('Pago')
  return {gross,advance,discount,paid,net:gross-advance-discount-paid,q:sum(ok,e=>e.q||0)}
 }
+function manageDeputy(disable=false){
+ if(!confirm(disable?'¿Desactivar al subjefe y cerrar su acceso?':'¿Crear una clave temporal para el subjefe? La anterior dejará de funcionar.'))return
+ const p=random()
+ send({op:'deputy',disable,pass:disable?undefined:proof(p,'subjefe')},()=>{
+  render()
+  if(!disable)alert('Usuario · subjefe\nClave temporal · '+p+'\nEntrégala en privado.')
+ })
+}
 function settings(){
- return card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
+ return deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
 }
 function feed(a){
  return a.map(e=>{
@@ -157,7 +171,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.5.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.6.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -437,8 +451,18 @@ function editCell(index,i,j=0){
  if(q!==before)send({op:'correct',target:u.id,date:dated?date:null,col:dated?null:col,q,before,price})
 }
 
+function deputyPanel(){
+ const people=workers()
+ const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>'+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
+ const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+'<aside>Escribe el total del día por trabajador. Los cambios se envían al guardar la jornada.</aside>')
+ show('<small>Subjefe · '+esc(session.last)+'</small>'+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
+}
+function searchDeputy(value){
+ document.querySelectorAll('.entry').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(value.toLowerCase()))
+}
 function render(){
  screen='main'
+ if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
  const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
  show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))

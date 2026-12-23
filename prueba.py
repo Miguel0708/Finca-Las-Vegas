@@ -121,12 +121,33 @@ with sync_playwright() as pw:
  assert a('totals(db.events).net')==59500
  send(a,'decide(0,true)')
  assert a('totals(db.events).net')==49500
+ if len(sys.argv)>4:
+  send(a,"tab=3;render();manageDeputy()")
+  assert a("db.deputyActive")
+  temp=a("msg.split(' · ')[2].split(String.fromCharCode(10))[0]")
+  sub=client()
+  send(sub,"user.value='subjefe';pass.value='"+temp+"';enter(false)")
+  assert sub('db.temp')
+  send(sub,"fresh.value='pruebaprivada';renew()")
+  assert sub("!db.price && !db.audit && !db.closes && db.events.every(e=>!('c' in e)&&!e.price) && workers().length===43")
+  sub("tab=1;render();searchDeputy('cafe001')")
+  assert sub("document.querySelectorAll('.entry:not([hidden])').length===1")
+  for op,target in [('settings',''),('issue','jefe'),('issue','cafe001'),('issue',''),('record',''),('deputy',''),('close',''),('toggle','cafe002'),('join','cafe002')]:
+   req=sub("JSON.stringify({id:db.id,token:db.token,key:key(),op:'"+op+"',target:'"+target+"',pass:proof('temporal123','cafe001')})")
+   assert 'error' in json.loads(server.evaluate('r=>post(r)',req)),op
+  send(sub,"issue(db.users.findIndex(u=>u.canIssue))")
+  send(sub,"tab=0;render();quick();cafe003.value='1.25';cafe003.oninput();saveFast()")
+  assert sub("db.events.some(e=>e.id==='cafe003'&&e.q===1.25)")
+  send(sub,"quick();cafe003.value='0';cafe003.oninput();saveFast()")
+  send(a,"manageDeputy(true)")
+  req=sub("JSON.stringify({id:db.id,token:db.token,op:'sync'})")
+  assert 'error' in json.loads(server.evaluate('r=>post(r)',req))
  send(a,"tab=4;render();start.value=db.events[db.events.length-1].date;closePeriod()")
  send(w,'flush(true)')
  assert w('db.closes[0].lines[0].net')==28250
  assert w('document.body.scrollWidth')<=375
  send(a,"logout();user.value='Miguel R';pass.value='1234567890';enter(false)")
- assert a("boss() && db.closes[0].lines[0].net===28250")
+ assert a("boss() && db.closes[0].lines.find(l=>l.id==='cafe001').net===28250")
  w("logout();pauseCloud();session.queue.push({id:'cafe001',key:key()});window.original=Phone.address();cloudUrl.value=original.replaceAll('aaaa','bbbb');replaceCloud()")
  assert w("!db&&!session.paused&&session.queue[0].origin===original&&Phone.address()!==original")
  send(w,"user.value='cafe001';pass.value='abcdefg123';enter(false)")

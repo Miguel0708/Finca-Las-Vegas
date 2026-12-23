@@ -35,6 +35,7 @@ function state(){
   const x=JSON.parse(json)
   d.keys.add(key)
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
+  if(x.deputy)d.deputy=x.deputy
   if(x.calendar)d.calendar=x.calendar
   if(x.roster){d.baseline=x.users.filter(u=>u.days).map(u=>u.days.slice(1,13));d.roster=true;d.priorOther=x.priorOther}
   if(x.replaceKeys)d.events=d.events.filter(e=>!x.replaceKeys.includes(e.key))
@@ -245,10 +246,11 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
- check(typeof a==='string'&&/^(jefe|cafe\d{3,8})$/.test(a))
- let u=d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
+ check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
+ const sub=a==='subjefe'
+ let u=sub?d.deputy:d.users.find(v=>v.id===a),x,expiry=Date.now()+7*86400000
  const token=(v,t)=>t+'.'+sign('sesion:'+a+':'+v.rev+':'+t)
  if(r.op==='activate'){
   check(admin&&!d.users.length&&p.getProperty('activation')&&r.activation===p.getProperty('activation'),'Activación inválida o ya realizada')
@@ -263,14 +265,20 @@ function api(r){
   check(u&&!u.off&&expiry>Date.now()&&r.token===token(u,expiry),'Sesión caducada')
   if(r.op==='ping')return {version:d.version,signal:signal(d,a)}
   check(!u.temp||r.op==='password','Cambia la contraseña')
-  if(r.op!=='sync'&&!d.keys.has(r.key))x=change(d,a,r)
+  if(r.op!=='sync'&&!d.keys.has(r.key)){
+   if(sub)x=deputyChange(d,r)
+   else if(r.op==='deputy'){
+    check(admin,'Acceso denegado')
+    x={deputy:r.disable===true?{off:true,rev:uuid()}:{id:'subjefe',hash:proof(r.pass),rev:uuid(),temp:true,off:false}}
+   }else x=change(d,a,r)
+  }
  }
  if(x){
   check(typeof r.key==='string'&&/^[a-f0-9]{32}$/.test(r.key)&&JSON.stringify(x).length<48000)
   book().getSheetByName('Registro').appendRow([new Date().toISOString(),a,r.op,r.key,JSON.stringify(x)])
   SpreadsheetApp.flush()
   if(r.op==='activate')p.deleteProperty('activation')
-  if(r.op==='password')u=x.users[0]
+  if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
  if(x&&(r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||x.event?.type==='Corte'&&x.event.status==='Confirmado')){
@@ -292,6 +300,12 @@ function api(r){
  const v=x||refresh?state():d
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
+ if(sub){
+  const users=[{id:a,name:'Subjefe'},...ordered130(v).filter(z=>z.id!=='jefe').map(({id,name,position,periods,days,hash,temp,off})=>({id,name,position,periods,days,canIssue:!hash||!!temp&&!off}))]
+  const events=v.events.filter(e=>e.type==='Corte'&&e.status==='Confirmado').map(({id,date,type,status,q})=>({id,date,type,status,q}))
+  return {...out,release:150,users,events,sheetStatus,calendar:v.calendar?{starts:v.calendar.starts}:null}
+ }
+ if(admin)out.deputyActive=!!v.deputy&&!v.deputy.off
  const users=v.users.filter(z=>admin||z.id===a).map(({hash,rev,...z})=>({...z,name:z.id==='jefe'?adminLogin:z.name,enabled:!!hash}))
  return {...out,...v.cfg,format:130,datesEnabled:true,release:150,liveSheet:true,sheetStatus,calendar:v.calendar?{starts:v.calendar.starts,other:admin?v.calendar.other:[]}:null,roster:!!v.roster,priorOther:admin?v.priorOther||0:0,lots:admin?v.lots:{},users,imported:users.some(z=>z.history),events:v.events.filter(e=>admin||e.id===a),audit:admin?v.audit.slice(0,100):[],closes:v.closes.map(c=>({...c,lines:c.lines.filter(l=>admin||l.id===a)}))}
 }
@@ -589,4 +603,30 @@ function editar151(e){
   if(r.getLastRow()<8||(!name.startsWith('Altas ')&&r.getRow()>50)||!(overlaps(6,11)||overlaps(13,18)))return
  }
  sync130()
+}
+
+function deputyChange(d,r){
+ if(r.op==='password'){
+  const hash=proof(r.pass)
+  check(hash!==d.deputy.hash,'Cambia la clave temporal')
+  return {deputy:{...d.deputy,hash,temp:false,rev:uuid()}}
+ }
+ const worker=id=>{
+  const u=d.users.find(z=>z.id===id&&!z.hidden&&/^cafe[0-9]+$/.test(z.id))
+  check(u,'Selecciona un trabajador')
+  return u
+ }
+ if(r.op==='issue'){
+  const u=worker(r.target)
+  check(!u.hash||u.temp&&!u.off,'La clave personal solo puede restablecerla el jefe')
+  return {users:[{id:u.id,hash:proof(r.pass),rev:uuid(),temp:true,off:false}]}
+ }
+ check(r.op==='fast'&&Array.isArray(r.list)&&r.list.length<=150,'Acceso denegado')
+ check(d.calendar&&validDate(r.date)&&r.date>=cycle140(today(),d.calendar.starts[4]),'Solo puedes editar la quincena actual')
+ const list=r.list.map(({id,q,before})=>{
+  worker(id)
+  const old=d.events.find(e=>e.id===id&&e.date===r.date&&e.type==='Corte'&&e.status==='Confirmado')
+  return {id,q,before,price:old?old.price:d.cfg.price}
+ })
+ return change(d,'jefe',{op:'fast',key:r.key,date:r.date,list})
 }
