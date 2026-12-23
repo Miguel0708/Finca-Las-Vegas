@@ -171,7 +171,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.6.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.6.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused

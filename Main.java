@@ -7,8 +7,11 @@ import android.print.*;
 import java.util.*;
 public class Main extends Activity{
  WebView w;
+ private volatile boolean introPending;
+ @JavascriptInterface public synchronized boolean takeIntro(){boolean show=introPending;introPending=false;return show;}
+ @Override protected void onStop(){introPending=false;super.onStop();}
  public void onCreate(Bundle b){
- super.onCreate(b);getWindow().setStatusBarColor(0xff73152e);
+ super.onCreate(b);introPending=(b==null && isTaskRoot());getWindow().setStatusBarColor(0xff73152e);
  w=new WebView(this);setContentView(w);
  WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setBlockNetworkLoads(true);
  w.setWebViewClient(new WebViewClient(){public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){return true;}});
