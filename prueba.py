@@ -4,6 +4,7 @@ import json,sys
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  server=b.new_page()
+ server.add_init_script("Date.now=()=>Date.parse('2026-12-23T18:00:00Z')")
  server.goto('http://127.0.0.1:8872/index.html')
  server.evaluate("""()=>{
  const store={activation:'secret',secret:'test'},log=[]
@@ -21,7 +22,7 @@ with sync_playwright() as pw:
  def client():
   p=b.new_page(viewport={'width':375,'height':780})
   p.on('pageerror',lambda e: errors.append(str(e)))
-  p.add_init_script("""let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
+  p.add_init_script("""Date.now=()=>Date.parse('2026-12-23T18:00:00Z');let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
   p.goto('http://127.0.0.1:8872/index.html')
   return p.evaluate
  def send(ev,js):
@@ -95,6 +96,16 @@ with sync_playwright() as pw:
   w("tab=3;chooseWeek('date',db.calendar.starts[5])")
   assert w("document.querySelectorAll('.picker14').length===1 && document.querySelectorAll('.days14 button').length===0 && document.querySelectorAll('.days14 div').length===12")
   w("tab=0;render()")
+ if len(sys.argv)>4:
+  a("tab=6;chooseWeek('date',day())")
+  assert a("periodWorkers(fortnightStart(day())).length===0 && workers().length===43")
+  for uid in ['cafe003','cafe001','cafe002','cafe001']:
+   send(a,"send({op:'join',target:'"+uid+"'})")
+  assert a("periodWorkers(fortnightStart(day())).map(u=>u.id).join(',')==='cafe003,cafe001,cafe002'")
+  assert a("periodWorkers(shiftDate(fortnightStart(day()),14)).length===0")
+  assert a("periodWorkers(db.calendar.starts[4]).length===43")
+  a("quick();window.firstFast=document.querySelector('.fast').id;render()")
+  assert a("firstFast==='cafe003'")
  a("tab=5;render();dailyForm(day(new Date(Date.now()-108000000)));cafe001.value='1.25';cafe002.value='2.5';previewDay()")
  r=send(a,'submitDay()')
  assert a("db.events.length===2 && totals(db.events).gross===31875")

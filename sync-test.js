@@ -41,6 +41,7 @@ assert.deepEqual(users[0].days.slice(4,7),[0,0,0])
 assert.deepEqual(grid[0].slice(8,11),['','',''])
 ctx.Utilities.formatDate=()=>'2027-01-09'
 d.events=[{id:users[0].id,date:'2027-01-04',type:'Corte',status:'Confirmado',q:2.25,price:8500}]
+d.teams={'2026-12-28':[users[0].id,users[1].id]}
 grid[1][10]=3.75
 ctx.mirror130(sheet,users,d,'2026-12-28',true)
 assert.equal(grid[0][12],2.25)
@@ -84,3 +85,29 @@ assert.equal(edits,516)
 edit('Hoja1',10,4,18);edit('Altas 2026-12-07',8,16);edit('Quincena 2026-12-21',8,6)
 assert.equal(edits,519)
 console.log('OK edición de 516 celdas, pegado, altas y quincenas')
+// Migración de una plantilla sin producción y orden distinto del registro.
+const start170='2026-12-28'
+const table=Array.from({length:43},(_,i)=>['','',users[i].name,1,...Array(23).fill('')])
+const sh170={getName:()=> 'Quincena '+start170,getSheetId:()=>170,getRange:(r,c,n,w)=>({
+ getValues:()=>r==='C8:AA50'?table.map(row=>row.slice(2)):table.slice(0,n).map(row=>row.slice(0,w)),
+ getFormulas:()=>table.map(row=>row.map(()=>'')),getFormula:()=>'',
+ setValues:a=>a.forEach((row,i)=>table[r-8+i].splice(c-1,w,...row)),
+ getValue:()=>table[r-8][c-1],setValue:q=>table[r-8][c-1]=q
+})}
+props.grid170=JSON.stringify(table.map(()=>Array(12).fill(0)))
+const d170={...d,events:[],teams:{[start170]:[]}}
+const sync170=()=>ctx.syncTeam170({getSheetByName:()=>null},sh170,users,d170,start170)
+sync170()
+assert.ok(table.every(row=>row[2]===''&&row[3]===''))
+d170.teams[start170].push(users[7].id,users[2].id)
+sync170()
+assert.equal(table[0][2],users[7].name)
+assert.equal(table[1][2],users[2].name)
+table[1][5]=1.25
+sync170()
+assert.equal(JSON.parse(logs.at(-1)[4]).event.id,users[2].id)
+assert.throws(()=>ctx.change(d170,'jefe',{op:'correct',target:users[4].id,date:start170,q:1,before:0,price:8500}))
+table[2][5]=2
+assert.throws(sync170)
+assert.equal(table[2][5],2)
+console.log('OK quincena vacía, orden, edición y protección de filas sin asignar')

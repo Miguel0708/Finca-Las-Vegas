@@ -28,12 +28,20 @@ function respaldo(){
  const p=props(),folder=DriveApp.getFolderById(p.getProperty('folder'))
  DriveApp.getFileById(p.getProperty('book')).makeCopy('Finca '+new Date().toISOString(),folder)
 }
+function addMember170(d,start,id){
+ const team=d.teams[start]||(d.teams[start]=[])
+ if(!team.includes(id))team.push(id)
+}
 function state(){
  const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
- const d={lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
+ const d={teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
  for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
   const x=JSON.parse(json)
   d.keys.add(key)
+  for(const u of x.users||[])for(const start of u.periods||[])addMember170(d,start,u.id)
+  if(d.calendar)for(const e of [...(x.events||[]),x.event]){
+   if(e&&e.type==='Corte'&&e.status==='Confirmado')addMember170(d,cycle140(e.date,d.calendar.starts[4]),e.id)
+  }
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
   if(x.deputy)d.deputy=x.deputy
   if(x.calendar)d.calendar=x.calendar
@@ -80,7 +88,7 @@ function change(d,a,r,fromSheet=false){
  if(d.calendar&&validDate(r.date)&&(r.op==='daily'||r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)))check(!d.calendar.starts.includes(monday130(r.date))||r.op!=='daily'&&d.calendar.starts.indexOf(monday130(r.date))>=4&&find(r.op==='record'?a:r.target)?.position==null,'Semana importada. Edita la celda en Semana para evitar duplicados.')
  if(d.calendar&&validDate(r.date)&&(r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)||r.op==='daily')){
   const targets=r.op==='daily'?r.list.map(t=>find(t.id)):[find(r.op==='record'?a:r.target)]
-  for(const u of targets)if(u?.periods&&u.position==null)check(u.periods.includes(cycle140(r.date,d.calendar.starts[4])),'Agrega al trabajador a esta quincena primero.')
+  for(const u of targets)if(r.date>=date130(d.calendar.starts[4],14))check(u&&(d.teams?.[cycle140(r.date,d.calendar.starts[4])]?.includes(u.id)||u.periods?.includes(cycle140(r.date,d.calendar.starts[4]))),'Agrega al trabajador a esta quincena primero.')
  }
  if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
  if(r.op==='record'){
@@ -300,6 +308,7 @@ function api(r){
  const v=x||refresh?state():d
  const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
+ out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(sub){
   const users=[{id:a,name:'Subjefe'},...ordered130(v).filter(z=>z.id!=='jefe').map(({id,name,position,periods,days,hash,temp,off})=>({id,name,position,periods,days,canIssue:!hash||!!temp&&!off}))]
   const events=v.events.filter(e=>e.type==='Corte'&&e.status==='Confirmado').map(({id,date,type,status,q})=>({id,date,type,status,q}))
@@ -374,7 +383,7 @@ function run150(){
    for(let start=date130(anchor,14);start<=today();start=date130(start,14)){
     const sh=createPeriod140(ss,template,users,d,start,previous)
     previous=sh
-    try{mirror130(sh,users,d,start,true)}catch(e){issues.push(e.message)}
+    try{syncTeam170(ss,sh,users,d,start)}catch(e){issues.push(e.message)}
    }
   }
   for(const week of weeks){
@@ -392,9 +401,7 @@ function run150(){
    try{mirror130(sh,users,d,week)}catch(e){issues.push(e.message)}
   }
   if(anchor){
-   for(let start=anchor;start<=today();start=date130(start,14)){
-    try{extras150(ss,d,start)}catch(e){issues.push(e.message)}
-   }
+   try{extras150(ss,d,anchor)}catch(e){issues.push(e.message)}
   }
   check(!issues.length,issues.join(' · '))
   p.deleteProperty('error151')
@@ -512,7 +519,7 @@ function createPeriod140(ss,template,users,d,start,previous){
  }
  check(users.length===43&&template.getRange('C8:C50').getValues().every((r,i)=>String(r[0]).trim()===users[i].name),'Revisa el orden de Hoja1')
  const sh=ss.insertSheet(name,{template:template})
- sh.getRangeList(['E8:K51','M8:S51','X8:X51','AA8:AA51','F54','H54','J54','M54','O54','Q54']).clearContent()
+ sh.getRangeList(['C8:K51','M8:S51','X8:X51','AA8:AA51','F54','H54','J54','M54','O54','Q54']).clearContent()
  sh.getRange('V8:V51').setValue(d.cfg.price/100)
  sh.getRange('T53').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T53+U52")
  sh.getRange('T56').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T56+L56")
@@ -521,6 +528,7 @@ function createPeriod140(ss,template,users,d,start,previous){
  const id=sh.getSheetId()
  p.setProperty('grid'+id,JSON.stringify(users.map(()=>Array(12).fill(0))))
  p.setProperty('period'+id,start)
+ p.setProperty('members'+id,'[]')
  return sh
 }
 
@@ -552,10 +560,10 @@ function leer140(){
  ui.alert('Hoja1 leída. Pulsa Sincronizar ahora en el teléfono.')
 }
 
-function extras150(ss,d,start){
+function extras150(ss,d,start,overflow=null){
  const name='Altas '+start,p=props()
  let sh=ss.getSheetByName(name)
- const extra=ordered130(d).filter(u=>u.id!=='jefe'&&u.position==null&&
+ const extra=overflow||ordered130(d).filter(u=>u.id!=='jefe'&&u.position==null&&
   (u.periods?.includes(start)||d.events.some(e=>e.id===u.id&&e.type==='Corte'&&e.status==='Confirmado'&&cycle140(e.date,start)===start)))
  if(!extra.length&&!sh)return
  if(!sh){
@@ -629,4 +637,43 @@ function deputyChange(d,r){
   return {id,q,before,price:old?old.price:d.cfg.price}
  })
  return change(d,'jefe',{op:'fast',key:r.key,date:r.date,list})
+}
+
+// El orden de la quincena pertenece al registro, no a las filas de Hoja1.
+function syncTeam170(ss,sh,original,d,start){
+ const p=props(),id=sh.getSheetId(),key='members'+id
+ const team=(d.teams[start]||[]).map(uid=>d.users.find(u=>u.id===uid&&!u.hidden))
+ check(team.every(Boolean),'Revisa las fichas de '+start)
+ const saved=p.getProperty(key),grid=JSON.parse(p.getProperty('grid'+id)||'null')
+ check(grid&&grid.length===43,'Falta referencia de '+start)
+ const rows=sh.getRange('C8:AA50').getValues()
+ const names=rows.map(r=>String(r[0]).trim())
+ const inputs=[2,3,4,5,6,7,8,10,11,12,13,14,15,16,21,24]
+ const occupied=i=>grid[i].some(Boolean)||inputs.some(j=>rows[i][j]!==''&&rows[i][j]!==0)
+ const legacyExtras=ss.getSheetByName('Altas '+start)
+ if(!saved&&(rows.some((r,i)=>occupied(i))||legacyExtras)){
+  // Nunca mover filas con importes de versiones anteriores.
+  mirror130(sh,original,d,start,true)
+  extras150(ss,d,start)
+  return
+ }
+ const members=saved?JSON.parse(saved):[]
+ const main=team.slice(0,43)
+ check(members.every((uid,i)=>main[i]?.id===uid&&names[i]===main[i].name),'Orden distinto en '+sh.getName())
+ for(let i=members.length;i<43;i++){
+  check(!occupied(i)&&(!names[i]||(!saved&&names[i]===original[i].name)||names[i]===main[i]?.name),'Revisa '+sh.getName()+' fila '+(8+i))
+ }
+ if(!saved||members.length<main.length){
+  const first=members.length
+  const values=rows.slice(first).map((_,j)=>{
+   const u=main[first+j]
+   if(!u)return ['','']
+   return [/^[=+@-]/.test(u.name)?"'"+u.name:u.name,u.persons||1]
+  })
+  if(values.length)sh.getRange(8+first,3,values.length,2).setValues(values)
+  SpreadsheetApp.flush()
+  p.setProperty(key,JSON.stringify(main.map(u=>u.id)))
+ }
+ if(main.length)mirror130(sh,main,d,start,true)
+ if(team.length>43||legacyExtras)extras150(ss,d,start,team.slice(43))
 }
