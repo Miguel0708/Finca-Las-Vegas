@@ -1,0 +1,26 @@
+name: Guardar IPA 1.8.0 en descargas
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: write
+jobs:
+  guardar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: FincaLasVegas-iPhone
+          run-id: 52630178285
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/iphone
+      - run: |
+          dst=descargas/FincaLasVegas-1.8.0.ipa
+          test ! -e "$dst"
+          cp "$RUNNER_TEMP/iphone/FincaLasVegas.ipa" "$dst"
+          unzip -t "$dst"
+          sha256sum "$dst"
+          git add -f "$dst"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Publicar IPA 1.8.0 sin firmar para iPhone'
+          git push origin HEAD:main
