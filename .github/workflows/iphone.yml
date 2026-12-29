@@ -1,0 +1,18 @@
+name: Compilar iPhone
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FincaLasVegas-iPhone
+          path: FincaLasVegas.ipa
+          if-no-files-found: error
