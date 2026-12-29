@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>ni.lasvegas.cosecha.ios</string>
+<key>CFBundleDevelopmentRegion</key><string>es</string>
+<key>CFBundleExecutable</key><string>Finca</string>
+<key>CFBundleDisplayName</key><string>Finca Las Vegas</string>
+<key>CFBundleName</key><string>Finca</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleVersion</key><string>10800</string>
+<key>CFBundleShortVersionString</key><string>1.8.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>CFBundleIconFiles</key><array><string>Icon120.png</string><string>Icon180.png</string></array>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>MinimumOSVersion</key><string>16.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>NSFaceIDUsageDescription</key><string>Confirma el cambio de nube de la finca.</string>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+</dict></plist>
