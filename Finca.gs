@@ -34,13 +34,20 @@ function addMember170(d,start,id){
 }
 function state(){
  const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
- const d={teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
+ const d={manual:[],teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
  for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
   const x=JSON.parse(json)
   d.keys.add(key)
-  for(const u of x.users||[])for(const start of u.periods||[])addMember170(d,start,u.id)
+  if(x.period171){
+   const {start,ids}=x.period171
+   d.manual.push(start)
+   d.teams[start]=ids
+   const prior=date130(start,-7)
+   if(!d.manual.includes(prior)&&!(d.events.some(e=>e.type==='Corte'&&e.date>=prior&&e.date<start)))delete d.teams[prior]
+  }
+  for(const u of x.users||[])for(const start of u.periods||[])if(!d.manual.length||d.manual.includes(start))addMember170(d,start,u.id)
   if(d.calendar)for(const e of [...(x.events||[]),x.event]){
-   if(e&&e.type==='Corte'&&e.status==='Confirmado')addMember170(d,cycle140(e.date,d.calendar.starts[4]),e.id)
+   if(e&&e.type==='Corte'&&e.status==='Confirmado')addMember170(d,selected171(d,e.date),e.id)
   }
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
   if(x.deputy)d.deputy=x.deputy
@@ -71,7 +78,7 @@ function informes(){
  put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
  put('Auditoría',['Fecha UTC','Usuario','Operación','Afectado','Referencia'],d.audit.map(a=>[a.time,a.actor,a.op,a.target,a.key]))
 }
-function periodKey(s,d){if(d.calendar&&s>=d.calendar.starts[4])return cycle140(s,d.calendar.starts[4]);return s.slice(0,7)+(Number(s.slice(-2))<=15?'A':'B')}
+function periodKey(s,d){if(d.calendar&&s>=d.calendar.starts[4])return selected171(d,s);return s.slice(0,7)+(Number(s.slice(-2))<=15?'A':'B')}
 function balance(events,id){
  const l={id,q:0,gross:0,advance:0,discount:0,paid:0}
  for(const e of events)if(e.id===id&&e.status==='Confirmado'){
@@ -84,11 +91,13 @@ function proof(p){check(typeof p==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(p));ret
 function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+ if(d.manual&&d.calendar&&now>=date130(d.calendar.starts[4],14)&&(r.op==='join'||r.op==='issue'&&!r.target))check(active171(d,now),'Inicia la nueva quincena en Ajustes')
  const make=(name,i)=>({name:trim(name),id:'cafe'+String(d.users.length+i).padStart(3,'0'),off:true})
  if(d.calendar&&validDate(r.date)&&(r.op==='daily'||r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)))check(!d.calendar.starts.includes(monday130(r.date))||r.op!=='daily'&&d.calendar.starts.indexOf(monday130(r.date))>=4&&find(r.op==='record'?a:r.target)?.position==null,'Semana importada. Edita la celda en Semana para evitar duplicados.')
  if(d.calendar&&validDate(r.date)&&(r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)||r.op==='daily')){
+  if(d.manual&&r.date>=date130(d.calendar.starts[4],14))check(active171(d,r.date),'El jefe debe iniciar esa quincena en Ajustes')
   const targets=r.op==='daily'?r.list.map(t=>find(t.id)):[find(r.op==='record'?a:r.target)]
-  for(const u of targets)if(r.date>=date130(d.calendar.starts[4],14))check(u&&(d.teams?.[cycle140(r.date,d.calendar.starts[4])]?.includes(u.id)||u.periods?.includes(cycle140(r.date,d.calendar.starts[4]))),'Agrega al trabajador a esta quincena primero.')
+  for(const u of targets)if(r.date>=date130(d.calendar.starts[4],14))check(u&&(d.teams?.[selected171(d,r.date)]?.includes(u.id)||u.periods?.includes(selected171(d,r.date))),'Agrega al trabajador a esta quincena primero.')
  }
  if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
  if(r.op==='record'){
@@ -128,10 +137,11 @@ function change(d,a,r,fromSheet=false){
   }
   return {users,events,replaceKeys}
  }
+ if(r.op==='period171')return open171(d,r)
  if(r.op==='join'){
   const u=find(r.target)
   check(u&&u.id!=='jefe'&&!u.hidden&&d.calendar)
-  const start=cycle140(now,d.calendar.starts[4])
+  const start=selected171(d,now)
   return {users:[{id:u.id,off:u.hash?false:u.off,rev:u.off?uuid():u.rev,periods:[...new Set([...(u.periods||[]),start])]}]}
  }
  if(r.op==='replace'){
@@ -222,7 +232,7 @@ function change(d,a,r,fromSheet=false){
   if(!old)check(r.expectedCount===d.users.length,"Actualiza el equipo e inténtalo otra vez")
   const u=old?{...old}:make(r.name,0)
   if(!old&&d.roster)check(d.calendar,'Configura Fechas de cosecha antes de agregar personal')
-  if(!old&&d.calendar)u.periods=[cycle140(now,d.calendar.starts[4])]
+  if(!old&&d.calendar)u.periods=[selected171(d,now)]
   if(r.op==='edit')u.name=trim(r.name)
   check(!d.users.some(v=>v.id!==u.id&&v.name.toLowerCase()===u.name.toLowerCase()),'Nombre repetido')
   check(!u.hidden);if(r.op==='issue'){u.hash=proof(r.pass);u.off=false;u.temp=true;u.rev=uuid()}
@@ -254,7 +264,7 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
  const sub=a==='subjefe'
@@ -306,7 +316,7 @@ function api(r){
  }
  if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+p.getProperty('error151')
  const v=x||refresh?state():d
- const out={token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
+ const out={manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(sub){
@@ -378,29 +388,21 @@ function run150(){
   const issues=[]
   try{mirror130(ss.getSheetByName('Hoja1'),users,d,null)}catch(e){issues.push(e.message)}
   if(anchor){
-   const template=ss.getSheetByName('Hoja1')
-   let previous=template
-   for(let start=date130(anchor,14);start<=today();start=date130(start,14)){
-    const sh=createPeriod140(ss,template,users,d,start,previous)
-    previous=sh
+   for(const start of d.manual){
+    const sh=ss.getSheetByName('Quincena '+start)
+    if(!sh||p.getProperty('period'+sh.getSheetId())!==start){issues.push('Falta vincular Quincena '+start);continue}
     try{syncTeam170(ss,sh,users,d,start)}catch(e){issues.push(e.message)}
    }
+   if(!d.manual.length&&today()>=date130(anchor,14))issues.push('Elige el inicio en Ajustes → Quincenas')
   }
   for(const week of weeks){
    if(anchor&&week>=anchor)continue
    if(d.calendar&&d.calendar.starts.includes(week))continue
    let sh=ss.getSheetByName('Semana '+week)
-   if(!sh){
-    sh=ss.insertSheet('Semana '+week)
-    sh.getRange(1,1,1,9).setValues([['Usuario','Trabajador','L','M','M','J','V','S','Total']]).setBackground('#123c31').setFontColor('white')
-    sh.getRange(2,1,43,2).setValues(users.map(u=>[u.id,/^[=+@-]/.test(u.name)?"'"+u.name:u.name]))
-    sh.getRange(2,9,43,1).setFormulaR1C1('=SUM(RC[-6]:RC[-1])')
-    sh.setFrozenRows(1);sh.setFrozenColumns(2);sh.setColumnWidth(2,210)
-    p.setProperty('grid'+sh.getSheetId(),JSON.stringify(users.map(()=>Array(6).fill(0))))
-   }
+   if(!sh)continue
    try{mirror130(sh,users,d,week)}catch(e){issues.push(e.message)}
   }
-  if(anchor){
+  if(anchor&&ss.getSheetByName('Altas '+anchor)){
    try{extras150(ss,d,anchor)}catch(e){issues.push(e.message)}
   }
   check(!issues.length,issues.join(' · '))
@@ -630,7 +632,7 @@ function deputyChange(d,r){
   return {users:[{id:u.id,hash:proof(r.pass),rev:uuid(),temp:true,off:false}]}
  }
  check(r.op==='fast'&&Array.isArray(r.list)&&r.list.length<=150,'Acceso denegado')
- check(d.calendar&&validDate(r.date)&&r.date>=cycle140(today(),d.calendar.starts[4]),'Solo puedes editar la quincena actual')
+ check(d.calendar&&validDate(r.date)&&r.date>=selected171(d,today()),'Solo puedes editar la quincena actual')
  const list=r.list.map(({id,q,before})=>{
   worker(id)
   const old=d.events.find(e=>e.id===id&&e.date===r.date&&e.type==='Corte'&&e.status==='Confirmado')
@@ -676,4 +678,51 @@ function syncTeam170(ss,sh,original,d,start){
  }
  if(main.length)mirror130(sh,main,d,start,true)
  if(team.length>43||legacyExtras)extras150(ss,d,start,team.slice(43))
+}
+
+function active171(d,date){
+ return (d.manual||[]).find(s=>date>=s&&date<date130(s,14))
+}
+function selected171(d,date){
+ return active171(d,date)||(d.manual?.length&&date>=date130(d.calendar.starts[4],14)?monday130(date):cycle140(date,d.calendar.starts[4]))
+}
+function open171(d,r){
+ const start=r.start,anchor=d.calendar?.starts[4],last=d.manual[d.manual.length-1]
+ check(anchor&&validDate(start)&&monday130(start)===start&&start<=today(),'Elige un lunes de inicio que ya haya llegado')
+ check(start>=date130(last||anchor,14),'Se superpone con una quincena registrada')
+ check(!d.closes.some(c=>c.start<date130(start,14)&&c.end>=start),'Ya hay planillas cerradas')
+ const p=props(),ss=SpreadsheetApp.openById(p.getProperty('source130'))
+ const name='Quincena '+start,sh=ss.getSheetByName(name)
+ const cuts=d.events.filter(e=>e.type==='Corte'&&e.status==='Confirmado'&&e.date>=start&&e.date<date130(start,14))
+ if(r.create===true){
+  check(!sh&&!cuts.length&&!d.teams[start]?.length,'Ya hay datos o una pestaña. Usa Vincular existente.')
+  const template=ss.getSheetByName('Hoja1'),previous=last?ss.getSheetByName('Quincena '+last):template
+  check(template&&previous,'Falta plantilla o período anterior')
+  createPeriod140(ss,template,ordered130(d).filter(u=>u.position!=null),d,start,previous)
+  return {period171:{start,ids:[]}}
+ }
+ check(sh,'No se encuentra '+name+'. Revisa la fecha y el nombre.')
+ const data=sh.getRange('C8:R50'),rows=data.getValues(),formulas=data.getFormulas(),ids=[]
+ const grid=rows.map((row,i)=>{
+  const name=String(row[0]).trim()
+  const matches=d.users.filter(u=>!u.hidden&&u.id!=='jefe'&&u.name.trim()===name)
+  if(name){
+   check(i===ids.length&&matches.length===1&&!ids.includes(matches[0].id),'Revisa nombre u orden en C'+(i+8))
+   ids.push(matches[0].id)
+  }
+  return Array.from({length:12},(_,j)=>{
+   const col=3+j+(j>=6?1:0),date=date130(start,j+(j>=6?1:0))
+   const q=row[col]===''?0:row[col]
+   const app=cuts.filter(e=>e.id===ids[i]&&e.date===date).reduce((n,e)=>n+e.q,0)
+   check(!formulas[i][col]&&q===app,'Diferencia en '+String.fromCharCode(67+col)+(i+8)+'. No se cambió la hoja.')
+   return q
+  })
+ })
+ check(cuts.every(e=>ids.includes(e.id)),'Faltan trabajadores con cortes en la pestaña')
+ const id=sh.getSheetId()
+ p.setProperty('grid'+id,JSON.stringify(grid))
+ p.setProperty('members'+id,JSON.stringify(ids))
+ p.setProperty('period'+id,start)
+ p.deleteProperty('error151')
+ return {period171:{start,ids}}
 }

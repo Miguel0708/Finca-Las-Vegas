@@ -16,6 +16,7 @@ with sync_playwright() as pw:
  const ContentService={MimeType:{},createTextOutput:s=>({setMimeType:()=>s})}
  """+Path('Finca.gs').read_text()+"""
  window.loadPast=blocks=>log.push(['test','jefe','calendario','test',JSON.stringify(detalle131(state(),blocks,['2026-10-05','2026-10-12','2026-11-16','2026-11-23','2026-11-30','2026-12-07']))])
+ window.periodFixture=()=>log.push(['test','jefe','period171','test171',JSON.stringify({period171:{start:'2026-12-14',ids:[]}})])
  window.post=r=>doPost({postData:{contents:r}})
  }""")
  errors=[]
@@ -98,6 +99,8 @@ with sync_playwright() as pw:
   w("tab=0;render()")
  if len(sys.argv)>4:
   a("tab=6;chooseWeek('date',day())")
+  server.evaluate("()=>window.periodFixture()")
+  send(a,"flush(true)")
   assert a("periodWorkers(fortnightStart(day())).length===0 && workers().length===43")
   for uid in ['cafe003','cafe001','cafe002','cafe001']:
    send(a,"send({op:'join',target:'"+uid+"'})")

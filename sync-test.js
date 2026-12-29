@@ -111,3 +111,29 @@ table[2][5]=2
 assert.throws(sync170)
 assert.equal(table[2][5],2)
 console.log('OK quincena vacía, orden, edición y protección de filas sin asignar')
+// Vincular una pestaña ya llena no debe crear otra ni duplicar cortes.
+props.book='base'
+props.source130='source'
+const monday='2026-12-28'
+const sample=users.slice(0,36)
+const d171={...d,manual:[],calendar:{starts:['','','','','2026-12-07','2026-12-14']},events:sample.map((u,i)=>({id:u.id,date:monday,type:'Corte',status:'Confirmado',q:i?10:11}))}
+const matrix=Array.from({length:43},(_,i)=>[sample[i]?.name||'',1,'',sample[i]?d171.events[i].q:'',...Array(12).fill('')])
+const tab171={getSheetId:()=>171,getRange:()=>({getValues:()=>matrix,getFormulas:()=>matrix.map(r=>r.map(()=>''))})}
+ctx.PropertiesService.getScriptProperties=()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k]})
+ctx.SpreadsheetApp.openById=()=>({getSheetByName:name=>name==='Quincena '+monday?tab171:null,insertSheet(){throw Error('Creación indebida')}})
+const req={op:'period171',start:monday}
+assert.throws(()=>ctx.change(d171,'cafe001',req))
+assert.throws(()=>ctx.change(d171,'jefe',{...req,create:true}))
+assert.throws(()=>ctx.change(d171,'jefe',{...req,start:'2026-12-21'}))
+matrix[0][3]=12
+assert.throws(()=>ctx.change(d171,'jefe',req))
+assert.equal(props.period171,undefined)
+matrix[0][3]=11
+const link=ctx.change(d171,'jefe',req)
+assert.equal(link.period171.ids.length,36)
+assert.equal(JSON.parse(props.grid171).flat().reduce((a,b)=>a+b,0),361)
+d171.manual.push(monday)
+assert.equal(ctx.selected171(d171,'2027-01-05'),monday)
+assert.equal(ctx.active171(d171,'2027-01-11'),undefined)
+assert.throws(()=>ctx.change(d171,'jefe',{...req,start:'2027-01-04'}))
+console.log('OK vínculo, conflictos, permisos, cambio de año y fin sin apertura automática')

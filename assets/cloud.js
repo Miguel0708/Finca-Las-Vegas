@@ -90,6 +90,7 @@ function historyBox(u){if(!u.history)return '';let [a,b,c]=u.history;return '<p>
 function period(date,mode){
  let d=new Date(date+'T12:00:00Z')
  if(mode===1){d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return day(d)}
+ if(mode===2&&db.manual&&manualTeam(date))return activeStart(date)||period(date,1)
  if(mode===2&&db.calendar&&date>=db.calendar.starts[4]){
   const anchor=db.calendar.starts[4]
   return shiftDate(anchor,14*Math.floor((Date.parse(date)-Date.parse(anchor))/1209600000))
@@ -109,9 +110,23 @@ function manageDeputy(disable=false){
   if(!disable)alert('Usuario · subjefe\nClave temporal · '+p+'\nEntrégala en privado.')
  })
 }
+function activeStart(date){
+ return db?.manual?.find(s=>date>=s&&date<shiftDate(s,14))
+}
+function selectStart(create){
+ const start=val('manualStart')
+ if(!start||start>day()||period(start,1)!==start)return alert('Selecciona un lunes que ya haya llegado.')
+ if(!confirm((create?'Crear una pestaña nueva y vacía':'Vincular la pestaña existente sin borrar sus datos')+' · Quincena '+start+' ¿Continuar?'))return
+ send({op:'period171',start,create},()=>{tab=6;chooseWeek('date',start);say('Quincena vinculada · '+start)})
+}
+function manualPanel(){
+ if(!db.manual)return card('Actualiza Finca.gs a 1.7.1 para elegir el inicio de la quincena.')
+ const current=activeStart(day())
+ return card('<h2>Quincenas</h2><p>'+(current?'Inicio actual · '+current:'Sin quincena activa')+'</p><aside>Elige el lunes de inicio. Si ya existe la pestaña en 26-27, usa Vincular existente. Solo se crea una nueva cuando lo pides.</aside>'+field('manualStart','Lunes de inicio','date',period(day(),1))+btn('Vincular existente','selectStart(false)')+btn('Crear quincena vacía','selectStart(true)',true))
+}
 function settings(){
  const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
- return deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
 }
 function feed(a){
  return a.map(e=>{
@@ -134,7 +149,7 @@ function dashboard(){
   }
  })
  return '<small>'+l+' '+start+'</small><b>'+qty(v.q)+' latas · '+cash(v.gross)+'</b><progress max="'+Math.max(1,t.q,v.q)+'" value="'+v.q+'"></progress>'
- }).join('')+'<aside>Bruto del período · Incluye jornadas fechadas de Excel · Semana desde el lunes · Con Hoja1 fechada, cada quincena comienza dos lunes después de la anterior.</aside>')
+ }).join('')+'<aside>Bruto del período · Incluye jornadas fechadas de Excel · Semana desde el lunes · El jefe establece el inicio de cada quincena.</aside>')
  if(u)html=individual(u)+html+(u.history?card(historyBox(u)):'')
  if(!u&&db.imported)html+=card('Historial importado · '+qty((db.priorOther||0)+sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
  if(!boss())html+=card(field('q','Latas de hoy · '+cash(db.price)+' por lata','number','','0.25')+'<nav>'+[0,.25,.5,.75].map(x=>btn(x.toFixed(2).slice(1),'fraction('+x+')',true)).join('')+'</nav>'+btn('Registrar corte',"record('Corte')"))
@@ -190,7 +205,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.7.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.7.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -408,6 +423,8 @@ function dayCell(u,i,k=sourceWeek(),start=weekStart){
  return sum(rows(u.id).filter(e=>e.date===date&&e.type==='Corte'&&e.status==='Confirmado'),e=>e.q)
 }
 function fortnightStart(date){
+ if(activeStart(date))return activeStart(date)
+ if(db.manual&&manualTeam(date))return period(date,1)
  const monday=period(date,1),starts=db.calendar?.starts||[],index=starts.indexOf(monday)
  if(index>=0)return starts[index-index%2]
  if(starts.length&&monday<starts[4]){
@@ -420,8 +437,11 @@ function fortnightStart(date){
 function weekly(){
  const dated=weekMode==='date',start=fortnightStart(weekStart||day())
  weekStart=start
+ if(dated&&db.manual&&manualTeam(start)&&!activeStart(start)){
+  return card('<h2>Sin quincena iniciada</h2><p>El jefe elige el lunes de inicio en Ajustes → Quincenas.</p>'+(boss()?btn('Elegir inicio','tab=3;render()'):'')+db.calendar.starts.filter((_,i)=>i%2===0).concat(db.manual).map(s=>btn('Ver '+s,"chooseWeek('date','"+s+"')",true)).join(''))
+ }
  const dates=[start,shiftDate(start,7)],team=dated?(boss()?periodWorkers(start):[me].filter(u=>inPeriod(u,start))):(boss()?workers():[me]).filter(u=>u.days)
- const gap=dated&&db.calendar?.starts.some((s,i)=>i%2===0&&s===dates[1])
+ const gap=dated&&(db.calendar?.starts.some((s,i)=>i%2===0&&s===dates[1])||db.manual?.includes(dates[1]))
  if(gap)dates.pop()
  const weeks=dates.map((date,j)=>({date,k:dated?(db.calendar?.starts.indexOf(date)??-1):4+j}))
  const totals=weeks.map(()=>({q:0,c:0}))
@@ -452,7 +472,7 @@ function weekly(){
   return '<details class=picker14 data-worker="'+(u?u.id:'other')+'"><summary>'+ (u?esc(u.name):'Otros · histórico')+'<small>'+line(combined(pair))+'</small></summary>'+pair.map((t,j)=>'<p>'+label(j)+'<br><b>'+line(t)+'</b></p><div class=days14>'+t.cells+'</div>').join('')+'</details>'
  }
  const list=team.map(person).join('')+(boss()?person(null):'')+(!team.length?'<p>'+(db.teams?'Sin trabajadores registrados para esta quincena.':'Actualiza Finca.gs a 1.7.0 y sincroniza.')+'</p>':'')
- const links=db.calendar?'<label>Quincenas del Excel<select onchange="if(this.value)chooseWeek(\'date\',this.value)"><option value="">Elegir período</option>'+db.calendar.starts.filter((_,i)=>i%2===0).map(s=>'<option value="'+s+'" '+(s===start?'selected':'')+'>'+s+' al '+shiftDate(s,12)+'</option>').join('')+'</select></label>':'<nav>'+btn('Por fecha',"chooseWeek(\'date\')",!dated)+btn('Hoja1',"chooseWeek(\'one\')",dated)+'</nav><aside>Configura los lunes de Hoja1 en Fechas de cosecha para consultar el Excel por fecha.</aside>'
+ const links=db.calendar?'<label>Quincenas del Excel<select onchange="if(this.value)chooseWeek(\'date\',this.value)"><option value="">Elegir período</option>'+db.calendar.starts.filter((_,i)=>i%2===0).concat(db.manual||[]).map(s=>'<option value="'+s+'" '+(s===start?'selected':'')+'>'+s+' al '+shiftDate(s,12)+'</option>').join('')+'</select></label>':'<nav>'+btn('Por fecha',"chooseWeek(\'date\')",!dated)+btn('Hoja1',"chooseWeek(\'one\')",dated)+'</nav><aside>Configura los lunes de Hoja1 en Fechas de cosecha para consultar el Excel por fecha.</aside>'
  return card('<h2>Quincena de corte</h2>'+(boss()?btn('Recuento rápido','quick()')+btn('Registro de trabajadores','tab=2;render()',true):'')+links+(dated?'<label>Fecha de la quincena<input type=date value="'+start+'" onchange="chooseWeek(\'date\',this.value)"></label><nav>'+btn('Anterior',"chooseWeek(\'date\',shiftDate(weekStart,-7))",true)+btn('Hoy',"chooseWeek(\'date\',day())",true)+btn('Siguiente',"chooseWeek(\'date\',shiftDate(weekStart,"+(dates.length*7)+"))",true)+'</nav>':'')+
  (future?'<p role=alert>Hay latas en fechas futuras. Revisa el calendario antes de pagar.</p>':'')+
  totals.map((t,j)=>'<p class=sub14>'+label(j)+'<br><b>'+line(t)+'</b></p>').join('')+

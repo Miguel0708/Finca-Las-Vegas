@@ -1,10 +1,16 @@
-# Finca Las Vegas 1.6.0 · Semana y sincronización
+# Finca Las Vegas 1.7.1 · Quincenas manuales
 
-## Lista de cada quincena · 1.7.0
+## Inicio manual · 1.7.1
+
+Respalda la base y 26-27. Actualiza Finca.gs en el proyecto de la base, guarda y publica una nueva versión de la implementación existente. Conserva la URL, la importación y las fechas históricas de Hoja1. Instala la APK y sincroniza como jefe.
+
+En Ajustes → Quincenas, elige el lunes de inicio. Vincular existente busca la pestaña Quincena AAAA-MM-DD, comprueba el registro y las cantidades día por día y conserva el orden sin volver a sumar los cortes. Si no coincide, detente y revisa la fila indicada. No uses la recarga de Hoja1 para vincular otra pestaña.
+
+Crear quincena vacía solo se utiliza si no existe una pestaña para esa fecha. Cada período cubre dos semanas sin superposición. Al terminar, el siguiente inicio queda pendiente de tu elección. La sincronización omite pestañas de quincena no vinculadas y nunca las vuelve a crear. El registro permanente se conserva. Si desactivaste los activadores, restablécelos desde Finca → Activar lectura al editar 26-27.
+
+## Lista de cada quincena
 
 Desde la primera quincena posterior a Hoja1, el jefe elige la lista desde Equipo. Al empezar cada período la lista está vacía. Busca por nombre o abre una ficha del Registro permanente y pulsa Agregar a esta quincena. Para alguien nuevo usa Crear nuevo y agregar. El orden de incorporación se usa en Quincena, Recuento rápido y en las nuevas hojas. La cuenta conserva su clave y su historial. Las altas manuales anteriores y los cortes confirmados permanecen asociados al período correspondiente.
-
-Guarda una copia de la base y de 26-27, actualiza Finca.gs y publica la implementación existente antes de instalar la APK. Sincroniza como jefe. No vuelvas a importar el JSON. En las pestañas antiguas con producción o una pestaña Altas vinculada se conserva la distribución anterior para evitar mover cantidades. Si la plantilla está vacía, se reemplazan los nombres heredados por los seleccionados. Si hay un conflicto, revisa el aviso antes de registrar más cortes.
 
 ## Acceso de subjefe en 1.6.0
 
@@ -40,7 +46,7 @@ Pulsa Sincronizar ahora y abre Quincena. Selecciona cualquiera de las seis seman
 
 1. En la hoja privada de la base de datos, elige Finca → Respaldo ahora. Sincroniza los teléfonos. Guarda también una copia del libro 26-27. Limita los permisos de edición a personas autorizadas para modificar salarios.
 2. En Extensiones → Apps Script de la base, reemplaza el código por [Finca.gs](Finca.gs). Guarda. En Implementar → Gestionar implementaciones, edita la implementación existente, selecciona Nueva versión y pulsa Implementar. Conserva la URL /exec. No crees otro jefe.
-3. Instala el APK 1.7.0 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
+3. Instala el APK 1.7.1 sobre el anterior y sincroniza. Si ya tienes los 43 trabajadores de Cosecha130.json, omite el resto de este paso. En caso contrario abre Cosecha → Eliminar JSON anterior y reemplazar. Si la base no tiene importación, elige Importar Cosecha130.json. Selecciona el archivo privado de Drive. Revisa antes de confirmar. El cambio es único. Se sustituyen los acumulados importados, conservando cuentas coincidentes, claves, movimientos y auditoría. Las fichas importadas ajenas a Hoja1 se archivan y desactivan. Los usuarios añadidos manualmente sin historial se conservan al final. Si cambiaste un nombre, hazlo coincidir con la hoja antes de reemplazar. El archivo anterior en Drive no se borra.
 4. Si ya vinculaste el archivo y funciona el activador, pasa al punto 5. Recarga la hoja de la base y elige Finca → Vincular 26-27. Pega el enlace de la hoja nativa de Google Sheets llamada 26-27. Autoriza el acceso con la cuenta propietaria. Se genera una copia de ese libro y se programa una sincronización cada cinco minutos. No uses el archivo .xls. Si hay errores durante la vinculación corrige la causa y repite este paso para crear el activador.
 5. Para una actualización inmediata ejecuta Finca → Sincronizar 26-27 en la base y después Sincronizar ahora en el teléfono. Consulta Apps Script → Ejecuciones para ver los errores de sincronización automática.
 
@@ -50,7 +56,7 @@ En Quincena aparecen las dos semanas con sus subtotales y el bruto combinado. To
 
 - En Hoja1 se sincronizan F a K y M a R de las filas 8 a 50. Las fechas se toman de los dos lunes configurados. El historial a C$85 permanece separado del saldo nuevo.
 - Si hay diferencias, guarda una copia de la base y verifica las columnas y los lunes antes de calcular pagos. Finca → Leer Hoja1 sin escribir en 26-27 reemplaza los datos de esas 516 celdas en la base, incluidos cambios pendientes del teléfono que ya llegaron a la base. Las celdas vacías pasan a cero. Después pulsa Sincronizar ahora en el teléfono. Esta lectura conserva el libro original.
-- Configura M7 siete días después de F7. Cada 14 días desde F7, el primer ciclo de sincronización crea una pestaña Quincena AAAA-MM-DD con el formato y las fórmulas de Hoja1, notas de fecha en la fila 7, entradas vacías y acumulados enlazados al período anterior. Los cortes ya confirmados de esa quincena se incorporan al sincronizar. Agrega los trabajadores en la app antes de introducir cantidades en Sheets. La tarifa de la pestaña se fija al crearla. Si cambia dentro del período, verifica los importes con las tarifas por corte de la app.
+- Configura M7 siete días después de F7. Cuando el jefe pulsa Crear quincena vacía, se crea una pestaña Quincena AAAA-MM-DD con el formato y las fórmulas de Hoja1, notas de fecha en la fila 7, entradas vacías y acumulados enlazados al período anterior. Los cortes ya confirmados de esa quincena se incorporan al sincronizar. Agrega los trabajadores en la app antes de introducir cantidades en Sheets. La tarifa de la pestaña se fija al crearla. Si cambia dentro del período, verifica los importes con las tarifas por corte de la app.
 - Las pestañas Semana anteriores al inicio de Hoja1 usan C a H. Revisa cualquier pestaña Semana posterior ya existente antes de migrar, pues no se importa automáticamente en las nuevas quincenas.
 - No cambies nombres, identificadores ni el orden de filas durante la vinculación. Solo introduce números, sin fórmulas. Borrar el contenido de una celda de corte equivale a cero. Si hay conflicto, ejecuta la sincronización manual para identificar la celda. Pon en Sheets la cantidad que muestra la app, sincroniza y luego aplica el valor deseado en un solo lugar.
 - Prueba una jornada de control y comprueba ambos sentidos antes de usar para pagos. El APK no puede publicar Apps Script por sí solo.
