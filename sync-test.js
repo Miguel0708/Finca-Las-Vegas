@@ -88,8 +88,8 @@ console.log('OK edición de 516 celdas, pegado, altas y quincenas')
 // Migración de una plantilla sin producción y orden distinto del registro.
 const start170='2026-12-28'
 const table=Array.from({length:43},(_,i)=>['','',users[i].name,1,...Array(23).fill('')])
-const sh170={getName:()=> 'Quincena '+start170,getSheetId:()=>170,getRange:(r,c,n,w)=>({
- getValues:()=>r==='C8:AA50'?table.map(row=>row.slice(2)):table.slice(0,n).map(row=>row.slice(0,w)),
+const sh170={getLastRow:()=>51,getName:()=> 'Quincena '+start170,getSheetId:()=>170,getRange:(r,c,n,w)=>({
+ getValues:()=>w===1?[...table.map(row=>[row[2]]),['TOTALES']]:table.slice(0,n).map(row=>row.slice(c-1,c-1+w)),
  getFormulas:()=>table.map(row=>row.map(()=>'')),getFormula:()=>'',
  setValues:a=>a.forEach((row,i)=>table[r-8+i].splice(c-1,w,...row)),
  getValue:()=>table[r-8][c-1],setValue:q=>table[r-8][c-1]=q
@@ -118,7 +118,7 @@ const monday='2026-12-28'
 const sample=users.slice(0,36)
 const d171={...d,manual:[],calendar:{starts:['','','','','2026-12-07','2026-12-14']},events:sample.map((u,i)=>({id:u.id,date:monday,type:'Corte',status:'Confirmado',q:i?10:11}))}
 const matrix=Array.from({length:43},(_,i)=>[sample[i]?.name||'',1,'',sample[i]?d171.events[i].q:'',...Array(12).fill('')])
-const tab171={getSheetId:()=>171,getRange:()=>({getValues:()=>matrix,getFormulas:()=>matrix.map(r=>r.map(()=>''))})}
+const tab171={getName:()=>'Quincena '+monday,getLastRow:()=>51,getSheetId:()=>171,getRange:(r,c,n,w)=>({getValues:()=>w===1?[...matrix.map(row=>[row[0]]),['TOTALES']]:matrix,getFormulas:()=>matrix.map(r=>r.map(()=>''))})}
 ctx.PropertiesService.getScriptProperties=()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k]})
 ctx.SpreadsheetApp.openById=()=>({getSheetByName:name=>name==='Quincena '+monday?tab171:null,insertSheet(){throw Error('Creación indebida')}})
 const req={op:'period171',start:monday}

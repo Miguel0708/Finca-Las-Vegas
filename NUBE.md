@@ -1,3 +1,15 @@
+## 1.9.2 · Una sola hoja por quincena
+
+1. Haz una copia de seguridad del archivo 26-27. Evita editarlo mientras se integra la primera vez.
+2. En la hoja privada de la base abre Extensiones → Apps Script y reemplaza el contenido del script anterior por [Finca.gs](Finca.gs). Guarda y entra en Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar. Mantén la misma URL, las propiedades y los activadores. No vuelvas a importar el JSON.
+3. En la app del jefe pulsa **Sincronizar ahora**. Revisa que no haya avisos de conflicto. En la quincena, compara los cortes y los totales con la app antes de pagar.
+
+El trabajador 44 ocupa la fila 51. A partir del 45 se insertan las filas necesarias antes de TOTALES y se amplían las sumas. La hoja conserva el espacio disponible cuando se retira alguien. Con 80 personas las filas de personal son 8 a 87 y TOTALES queda en la 88. Cada nueva quincena vuelve a empezar con la plantilla vacía. Los acumulados toman su referencia del bloque de resumen del período anterior.
+
+La integración afecta a las pestañas Quincena vinculadas. Si ya hay una pestaña Altas del período, se comprueban identificadores, orden, nombres y cortes contra la última sincronización. El respaldo queda oculto como Respaldo Altas seguido de la fecha. Para verlo usa Ver → Hojas ocultas. No edites el respaldo. Hoja1, su histórico y las pestañas de octubre y noviembre mantienen su estructura.
+
+Si aparece una diferencia, no borres la pestaña ni agregues filas a mano. Revisa la celda señalada, compara con la copia y la app y vuelve a sincronizar. Las fechas se eligen en Ajustes como antes.
+
 # Finca Las Vegas 1.8.0 · Quincenas manuales
 
 ## Inicio manual · 1.7.1
@@ -32,7 +44,7 @@ La app consulta la base cada 30 segundos en la pantalla principal visible, inclu
 
 Si ya usas 1.4.0 o 1.4.1 con 26-27 vinculado, respalda la base y actualiza la implementación existente de Apps Script como se indica abajo. Instala el APK y conserva la URL y la importación. Comprueba que Fechas de cosecha tenga los lunes correctos.
 
-En Equipo escribe el nombre y revisa las coincidencias. Agregar a esta quincena conserva la clave y reactiva la cuenta si estaba desactivada. Crear nuevo y agregar genera una clave temporal. Hoja1 conserva el equipo histórico. En cada nueva pestaña Quincena los primeros 43 inscritos ocupan las filas 8 a 50. A partir del número 44 se utiliza Altas AAAA-MM-DD. La app suma ambos grupos y la fila 52 suma la plantilla principal. No reordenes las filas.
+En Equipo escribe el nombre y revisa las coincidencias. Agregar a esta quincena conserva la clave y reactiva la cuenta si estaba desactivada. Crear nuevo y agregar genera una clave temporal. Hoja1 conserva el equipo histórico. Cada quincena vinculada usa una sola lista en 26-27. No reordenes las filas directamente en Sheets.
 
 En Quincena → Recuento rápido escribe el total diario por persona. Intro avanza. Vacío conserva la cantidad, 0 la borra. Guardar jornada envía el lote sin otra pregunta. Espera la respuesta antes de salir. El servidor intenta actualizar 26-27 al guardar. Si figura pendiente, el registro ya llegó a la base. No lo dupliques. El activador sync130 de cinco minutos reintenta y recoge ediciones de Sheets. Si persiste el aviso revisa Ejecuciones y los conflictos. Los cortes sujetos a aprobación se envían al aprobarlos.
 

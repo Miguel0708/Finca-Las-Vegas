@@ -1,0 +1,117 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto')
+const props={},logs=[]
+const ctx={
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k]})},
+ SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:()=>({getLastRow:()=>logs.length+1,getRange:()=>({setValues:a=>logs.push(...a)})})})},
+ Utilities:{getUuid:()=>crypto.randomUUID(),formatDate:()=>'2027-01-10',base64EncodeWebSafe:x=>x,computeHmacSha256Signature:s=>crypto.createHash('sha256').update(s).digest('hex')}
+}
+vm.runInNewContext(fs.readFileSync('Finca.gs','utf8'),ctx)
+const blank=()=>Array(27).fill(''),zero=()=>Array(12).fill(0)
+const start='2026-12-28'
+class Table{
+ constructor(id,name,n){
+  this.id=id;this.name=name;this.rows=Array.from({length:n},blank)
+ }
+ getName(){return this.name}
+ setName(n){this.name=n}
+ hideSheet(){this.hidden=true}
+ getLastColumn(){return 27}
+ getLastRow(){return this.rows.length}
+ getSheetId(){return this.id}
+ getRowHeight(){return 29}
+ setRowHeights(r,n,h){this.height=h}
+ insertRowsBefore(r,n){this.rows.splice(r-1,0,...Array.from({length:n},blank))}
+ getRange(r,c,h=1,w=1){
+  const read=()=>this.rows.slice(r-1,r-1+h).map(a=>a.slice(c-1,c-1+w))
+  const formula=x=>typeof x==='string'&&x.startsWith('=')
+  const values=()=>read().map(row=>row.map(x=>formula(x)?0:x))
+  const formulas=()=>read().map(row=>row.map(x=>formula(x)?x:''))
+  const set=a=>{assert.equal(a.length,h);a.forEach((row,i)=>{assert.equal(row.length,w);this.rows[r+i-1].splice(c-1,w,...row)})}
+  const put=x=>set(Array.from({length:h},()=>Array(w).fill(x)))
+  return {getValues:values,getFormulas:formulas,getFormulasR1C1:formulas,setFormulasR1C1:set,setValues:set,setValue:put,
+   getValue:()=>values()[0][0],getFormula:()=>formulas()[0][0],setFormula:put,clearContent:()=>put(''),
+   copyFormatToRange:(sheet,x,y,a,b)=>sheet.format=[x,y,a,b]}
+ }
+}
+const main=new Table(192,'Quincena '+start,56),extra=new Table(193,'Altas '+start,9)
+const ss={getSheetByName:n=>extra.name===n?extra:null}
+const users=Array.from({length:80},(_,i)=>({id:'cafe'+(i+1),name:'Prueba '+(i+1)}))
+const ids=users.map(u=>u.id)
+const d={teams:{[start]:ids.slice(0,45)},users,manual:[start],retired:{},cfg:{price:8500},closes:[],events:[],calendar:{starts:['','','','','2026-12-07','2026-12-14']}}
+const sync=()=>ctx.syncTeam170(ss,main,users.slice(0,43),d,start)
+const row=n=>main.rows[n-1]
+const amount=(i,q)=>({id:ids[i],type:'Corte',date:start,q,status:'Confirmado',price:8500})
+for(let i=0;i<44;i++){
+ const a=row(i+8)
+ if(i<43){a[2]=users[i].name;a[3]=1}
+ a[21]=85
+ for(const j of [11,19,20,22,24])a[j]='=RC[-1]'
+}
+row(52)[2]='TOTALES '
+for(let j=3;j<24;j++)if(j!==21){
+ const l=String.fromCharCode(65+j)
+ row(52)[j]='=SUM('+l+'8:'+l+'51)'
+}
+row(53)[2]='Latas Lavadas';row(54)[5]=12.5;row(56)[21]='QQ Acum'
+props.members192=JSON.stringify(ids.slice(0,43))
+props.grid192=JSON.stringify(Array.from({length:43},zero))
+for(let i=0;i<2;i++){
+ const a=extra.rows[7+i];a[0]=ids[43+i];a[2]=users[43+i].name;a[5]=i?1.25:4.5
+}
+d.events.push(amount(43,4.5))
+props.grid193=JSON.stringify([[4.5,...zero().slice(1)],zero()])
+extra.rows[7][5]=6;d.events[0].q=7
+assert.throws(sync,/conflicto/);assert.equal(main.getLastRow(),56);assert.ok(!extra.hidden)
+extra.rows[7][5]=4.5;d.events[0].q=4.5
+row(51)[5]=6
+assert.throws(sync,/fila 51/);assert.equal(row(51)[5],6);row(51)[5]=''
+sync()
+assert.equal(row(51)[5],4.5);assert.equal(row(52)[5],1.25)
+assert.equal(logs.length,1)
+const correction=JSON.parse(logs[0][4]).event
+assert.equal(correction.id,ids[44]);assert.equal(correction.q,1.25)
+d.events.push(correction)
+assert.equal(extra.hidden,true);assert.match(extra.name,/Respaldo/)
+assert.equal(row(53)[20],'=SUM(U8:U52)');assert.equal(row(53)[22],'=SUM(W8:W52)')
+sync();assert.equal(logs.length,1)
+d.teams[start]=ids.slice()
+d.events.push(amount(79,2.75))
+sync()
+assert.equal(row(87)[5],2.75);assert.equal(row(87)[1],80);assert.equal(row(87)[2],users[79].name)
+assert.equal(row(86)[5],'');assert.equal(row(86)[23],'');assert.equal(row(86)[21],85)
+assert.equal(row(87)[11],'=RC[-1]');assert.equal(row(88)[20],'=SUM(U8:U87)')
+assert.equal(row(89)[2],'Latas Lavadas');assert.equal(row(90)[5],12.5);assert.equal(row(92)[21],'QQ Acum')
+assert.equal(main.height,29);assert.deepEqual(main.format,[1,27,53,87])
+assert.equal(ctx.capacity192(main),80)
+row(87)[12]=3.25;sync()
+const week2=JSON.parse(logs.at(-1)[4]).event
+assert.equal(week2.date,'2027-01-04');assert.equal(week2.id,ids[79]);assert.equal(week2.q,3.25)
+d.events.push(week2)
+d.retired[start]=[];d.teams[start].reverse();row(87)[23]=40
+sync()
+assert.equal(row(8)[5],2.75);assert.equal(row(8)[12],3.25);assert.equal(row(8)[23],40)
+assert.equal(row(87)[5],'');assert.equal(logs.length,2)
+let edits=0;ctx.sync130=()=>edits++
+for(const n of [51,52,87,88,89])ctx.editar151({source:{getId:()=>props.source130},range:{getSheet:()=>main,getRow:()=>n,getLastRow:()=>n,getColumn:()=>6,getLastColumn:()=>6}})
+assert.equal(edits,3)
+console.log('OK 43 → 45 → 80, integración de Altas, conflictos, fórmulas, totales, QQ, edición y orden')
+// Se aprovecha el espacio de la plantilla antes de insertar.
+const fresh=new Table(194,'Quincena siguiente',56)
+fresh.rows[51][2]='TOTALES'
+props.grid194=JSON.stringify(Array.from({length:43},zero))
+props.members194='[]'
+const next={...d,events:[],teams:{[start]:ids.slice(0,44)}}
+ctx.syncTeam170(ss,fresh,users.slice(0,43),next,start)
+assert.equal(fresh.getLastRow(),56)
+assert.equal(fresh.rows[50][2],users[43].name)
+assert.equal(fresh.rows[51][2],'TOTALES')
+assert.throws(()=>ctx.grow192(fresh,44,45,8500),/suma/)
+assert.equal(fresh.getLastRow(),56)
+const accumulated={}
+const template={getRange:()=>({getValues:()=>users.slice(0,43).map(u=>[u.name])})}
+const created={getName:()=>'Quincena siguiente',getSheetId:()=>195,getLastRow:()=>56,getRangeList:()=>({clearContent(){}}),
+ getRange:(r,c,n,w)=>({clearContent(){},setValue(){},setFormula:f=>accumulated[r]=f,setNote(){},getValues:()=>fresh.rows.slice(7).map(a=>[a[2]])})}
+ctx.createPeriod140({getSheetByName:()=>null,insertSheet:()=>created},template,users.slice(0,43),d,'2027-01-11',main)
+assert.ok(accumulated.T53.endsWith('!T89+U52'))
+assert.ok(accumulated.T56.endsWith('!T92+L56'))
+console.log('OK fila 44, protección de fórmulas y acumulados de quincena ampliada')

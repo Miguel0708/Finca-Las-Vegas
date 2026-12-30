@@ -332,7 +332,7 @@ function api(r){
  }
  if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+p.getProperty('error151')
  const v=x||refresh?state():d
- const out={vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
+ const out={rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(admin)out.retired=v.retired
@@ -426,21 +426,29 @@ function run150(){
   check(!issues.length,issues.join(' · '))
   p.deleteProperty('error151')
 }
-function mirror130(sh,users,d,week,period=false){
+function mirror130(sh,users,d,week,period=false,preview=false){
  const legacy=week&&!period
  const first=legacy?2:8,range=sh.getRange(first,1,users.length,legacy?8:18),data=range.getValues(),formulas=range.getFormulas()
- const p=props(),key='grid'+sh.getSheetId(),saved=p.getProperty(key)
+ const p=props(),key='grid'+sh.getSheetId(),saved=readGrid192(key)
  check(saved||!week,'Ya existe una pestaña sin vincular. Revisa '+sh.getName())
- const last=saved?JSON.parse(saved):d.baseline.map(row=>row.slice())
+ const last=saved||d.baseline.map(row=>row.slice())
  const pending=[],write=[],errors=[]
+ const confirmed=new Map()
+ if(week)for(const e of d.events){
+  if(e.type!=='Corte'||e.status!=='Confirmado')continue
+  const key=e.id+'|'+e.date
+  if(!confirmed.has(key))confirmed.set(key,[])
+  confirmed.get(key).push(e)
+ }
+ const now=today()
  users.forEach((u,i)=>{
   check(legacy?data[i][0]===u.id:String(data[i][2]).trim()===u.name,'Orden distinto en '+sh.getName()+' fila '+(first+i))
   last[i].forEach((base,j)=>{
    const col=legacy?3+j:6+j+(j>=6?1:0),raw=data[i][col-1],sheet=raw===''?0:raw
    const date=week?date130(week,j+(period&&j>=6?1:0)):null
-   const events=week?d.events.filter(e=>e.id===u.id&&e.date===date&&e.type==='Corte'&&e.status==='Confirmado'):[]
+   const events=week?confirmed.get(u.id+'|'+date)||[]:[]
    const app=week?events.reduce((n,e)=>n+e.q,0):u.days[j+1]
-   if(period&&date>today()&&sheet!==0){errors.push(sh.getName()+' fecha futura '+date);return}
+   if(period&&date>now&&sheet!==0){errors.push(sh.getName()+' fecha futura '+date);return}
    if(sheet===app){last[i][j]=app;return}
    const at=sh.getName()+' '+String.fromCharCode(64+col)+(first+i)
    if(formulas[i][col-1]||sheet!==base&&app!==base){errors.push(at);return}
@@ -454,6 +462,7 @@ function mirror130(sh,users,d,week,period=false){
    }catch(err){errors.push(at+' '+err.message)}
   })
  })
+ if(preview){check(!errors.length,'Revisa valores o conflicto en '+errors.join(', '));return}
  if(pending.length){
   const log=book().getSheetByName('Registro')
   log.getRange(log.getLastRow()+1,1,pending.length,5).setValues(pending)
@@ -464,7 +473,7 @@ function mirror130(sh,users,d,week,period=false){
   if(w.app===0)cell.clearContent();else cell.setValue(w.app);last[w.i][w.j]=w.app
  }
  SpreadsheetApp.flush()
- p.setProperty(key,JSON.stringify(last))
+ saveGrid192(key,last)
  check(!errors.length,'Revisa valores o conflicto en '+errors.join(', '))
 }
 
@@ -540,13 +549,15 @@ function createPeriod140(ss,template,users,d,start,previous){
  check(users.length===43&&template.getRange('C8:C50').getValues().every((r,i)=>String(r[0]).trim()===users[i].name),'Revisa el orden de Hoja1')
  const sh=ss.insertSheet(name,{template:template})
  sh.getRangeList(['C8:K51','M8:S51','X8:X51','AA8:AA51','F54','H54','J54','M54','O54','Q54']).clearContent()
+ sh.getRange('B8:B51').clearContent()
  sh.getRange('V8:V51').setValue(d.cfg.price/100)
- sh.getRange('T53').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T53+U52")
- sh.getRange('T56').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T56+L56")
+ const prevTotal=capacity192(previous)+8
+ sh.getRange('T53').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T"+(prevTotal+1)+"+U52")
+ sh.getRange('T56').setFormula("='"+previous.getName().replace(/'/g,"''")+"'!T"+(prevTotal+4)+"+L56")
  for(let j=0;j<12;j++)sh.getRange(7,6+j+(j>=6?1:0)).setNote(date130(start,j+(j>=6?1:0)))
  SpreadsheetApp.flush()
  const id=sh.getSheetId()
- p.setProperty('grid'+id,JSON.stringify(users.map(()=>Array(12).fill(0))))
+ saveGrid192('grid'+id,Array.from({length:capacity192(sh)},()=>Array(12).fill(0)))
  p.setProperty('period'+id,start)
  p.setProperty('members'+id,'[]')
  return sh
@@ -628,7 +639,7 @@ function editar151(e){
   if(r.getLastRow()<2||r.getRow()>44||!overlaps(3,8))return
  }else{
   if(name!=='Hoja1'&&!/^(Quincena|Altas) /.test(name))return
-  if(r.getLastRow()<8||(!name.startsWith('Altas ')&&r.getRow()>50)||!(overlaps(6,11)||overlaps(13,18)))return
+  if(r.getLastRow()<8||(name==='Hoja1'&&r.getRow()>50)||(name.startsWith('Quincena ')&&r.getRow()>50&&r.getRow()>7+capacity192(r.getSheet()))||!(overlaps(6,11)||overlaps(13,18)))return
  }
  sync130()
 }
@@ -660,44 +671,138 @@ function deputyChange(d,r){
 }
 
 // El orden de la quincena pertenece al registro, no a las filas de Hoja1.
+// La plantilla original deja la fila 51 disponible antes de TOTALES.
+function capacity192(sh){
+ const labels=sh.getRange(8,3,sh.getLastRow()-7,1).getValues()
+ const n=labels.findIndex((r,i)=>i>=43&&String(r[0]).trim().toUpperCase()==='TOTALES')
+ check(n>=43,'No se encontró TOTALES en '+sh.getName()+' desde la fila 51')
+ return n
+}
+function readGrid192(key){
+ const text=props().getProperty(key)
+ if(!text)return null
+ return JSON.parse(text.startsWith('gz:')?Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(text.slice(3)),'application/x-gzip')).getDataAsString():text)
+}
+function saveGrid192(key,grid){
+ const text=JSON.stringify(grid)
+ const value=text.length<8000?text:'gz:'+Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(text)).getBytes())
+ check(value.length<9000,'Límite de almacenamiento de la quincena')
+ props().setProperty(key,value)
+}
+function grow192(sh,capacity,count,price){
+ if(count<=capacity)return
+ const total=capacity+8,delta=count-capacity,width=sh.getLastColumn()
+ const sums=sh.getRange(total,4,1,21).getFormulas()[0]
+ const columns=[]
+ for(let col=4;col<=24;col++){
+  if(col===22)continue
+  const letter=String.fromCharCode(64+col)
+  const formula=sums[col-4].replace(/[\s$]/g,'').toUpperCase()
+  check(formula==='=SUM('+letter+'8:'+letter+(total-1)+')','Revisa la suma de '+sh.getName()+' '+letter+total)
+  columns.push([col,letter])
+ }
+ const source=sh.getRange(total-1,1,1,width)
+ const formulas=source.getFormulasR1C1()[0]
+ for(const col of [12,20,21,23,25])check(formulas[col-1],'Falta fórmula en '+sh.getName()+' fila '+(total-1))
+ for(const col of [3,4,5,6,7,8,9,10,11,13,14,15,16,17,18,19,22,24,27])check(!formulas[col-1],'Fórmula en columna de entrada de '+sh.getName())
+ const height=sh.getRowHeight(total-1)
+ sh.insertRowsBefore(total,delta)
+ source.copyFormatToRange(sh,1,width,total,total+delta-1)
+ sh.setRowHeights(total,delta,height)
+ // Solo se replican las fórmulas relativas. No copiar cortes, nombres ni descuentos.
+ sh.getRange(total,1,delta,width).setFormulasR1C1(Array.from({length:delta},()=>formulas.map(f=>f||'')))
+ sh.getRange(total,22,delta,1).setValue(price/100)
+ for(const [col,letter] of columns)sh.getRange(total+delta,col).setFormula('=SUM('+letter+'8:'+letter+(total+delta-1)+')')
+ SpreadsheetApp.flush()
+}
+function incoming192(extra,team,d,start){
+ const grid=readGrid192('grid'+extra.getSheetId()),n=extra.getLastRow()-7
+ check(grid&&grid.length===n,'Revisa el vínculo de '+extra.getName())
+ if(!n)return {grid}
+ const range=extra.getRange(8,1,n,21),data=range.getValues(),formulas=range.getFormulas()
+ const people=data.map((row,i)=>{
+  const u=team[43+i]
+  check(u&&u.id===row[0]&&u.name===String(row[2]).trim(),'Revisa el orden de '+extra.getName()+' fila '+(8+i))
+  check(![4,18].some(j=>row[j]||formulas[i][j])&&[5,6,7,8,9,10,12,13,14,15,16,17].every(j=>!formulas[i][j]&&(row[j]===''||typeof row[j]==='number')),'Datos fuera de los días en '+extra.getName())
+  return u
+ })
+ mirror130(extra,people,d,start,true,true)
+ const verify=()=>check(extra.getLastRow()===7+n&&JSON.stringify(data)===JSON.stringify(range.getValues())&&JSON.stringify(formulas)===JSON.stringify(range.getFormulas()),'Cambió '+extra.getName()+' durante la integración. Revisa ambas hojas.')
+ return {data,grid,verify}
+}
 function syncTeam170(ss,sh,original,d,start){
- const p=props(),id=sh.getSheetId(),key='members'+id
+ const p=props(),id=sh.getSheetId(),key='members'+id,gridKey='grid'+id
  const order=[...(d.teams[start]||[]),...(d.retired?.[start]||[])]
- if(d.retired?.[start])align181(ss,sh,d,start,order)
  const team=order.map(uid=>d.users.find(u=>u.id===uid&&!u.hidden))
- check(team.every(Boolean),'Revisa las fichas de '+start)
- const saved=p.getProperty(key),grid=JSON.parse(p.getProperty('grid'+id)||'null')
- check(grid&&grid.length===43,'Falta referencia de '+start)
- const rows=sh.getRange('C8:AA50').getValues()
- const names=rows.map(r=>String(r[0]).trim())
+ check(team.every(Boolean)&&new Set(order).size===order.length,'Revisa las fichas de '+start)
+ const extra=ss.getSheetByName('Altas '+start)
+ const saved=p.getProperty(key),members=JSON.parse(saved||'[]')
+ let grid=readGrid192(gridKey)
+ const capacity=capacity192(sh)
+ check(grid&&grid.length>=43&&grid.length<=capacity&&members.length<=capacity,'Falta referencia de '+start)
+ const range=sh.getRange(8,3,capacity,25),rows=range.getValues(),formulas=range.getFormulas()
  const inputs=[2,3,4,5,6,7,8,10,11,12,13,14,15,16,21,24]
- const occupied=i=>grid[i].some(Boolean)||inputs.some(j=>rows[i][j]!==''&&rows[i][j]!==0)
- const legacyExtras=ss.getSheetByName('Altas '+start)
- if(!saved&&(rows.some((r,i)=>occupied(i))||legacyExtras)){
-  // Nunca mover filas con importes de versiones anteriores.
+ const occupied=i=>grid[i]?.some(Boolean)||inputs.some(j=>formulas[i][j]||rows[i][j]!==''&&rows[i][j]!==0)
+ if(!saved&&(rows.some((r,i)=>occupied(i))||extra)){
+  check(!extra&&!rows.some((r,i)=>i>=43&&occupied(i))&&order.length<=43,'Vincula la quincena antes de integrar Altas')
   mirror130(sh,original,d,start,true)
-  extras150(ss,d,start)
   return
  }
- const members=saved?JSON.parse(saved):[]
- const main=team.slice(0,43)
- check(members.every((uid,i)=>main[i]?.id===uid&&names[i]===main[i].name),'Orden distinto en '+sh.getName())
- for(let i=members.length;i<43;i++){
-  check(!occupied(i)&&(!names[i]||(!saved&&names[i]===original[i].name)||names[i]===main[i]?.name),'Revisa '+sh.getName()+' fila '+(8+i))
+ const attached=extra?incoming192(extra,team,d,start):null
+ if(extra){
+  if(members.length>43&&attached.data){
+   check(p.getProperty('transfer192.'+id)===sign(JSON.stringify(attached.data)),'Revisa los datos de Altas antes de archivar '+start)
+  }
+  check(!ss.getSheetByName('Respaldo Altas '+start),'Ya existe Respaldo Altas '+start)
+  check(members.length===43||members.length>=43+attached.grid.length,'Revisa la integración de Altas '+start)
  }
- if(!saved||members.length<main.length){
-  const first=members.length
-  const values=rows.slice(first).map((_,j)=>{
-   const u=main[first+j]
+ // El orden puede cambiar al retirar o reincorporar personal.
+ const moved=members.some((uid,i)=>uid!==order[i])
+ if(moved)check(!extra&&d.retired?.[start],'Sincroniza Altas antes de reorganizar '+start)
+ for(let i=0;i<capacity;i++){
+  const name=String(rows[i][0]).trim(),msg='Revisa '+sh.getName()+' fila '+(8+i)
+  if(i<members.length)check(name===d.users.find(u=>u.id===members[i])?.name,msg)
+  else check(!occupied(i)&&(!name||(!saved&&name===original[i]?.name)||name===team[i]?.name),msg)
+ }
+ grow192(sh,capacity,team.length,d.cfg.price)
+ const size=Math.max(capacity,team.length)
+ if(grid.length<size){
+  while(grid.length<size)grid.push(Array(12).fill(0))
+  saveGrid192(gridKey,grid)
+ }
+ if(moved){
+  align181(ss,sh,d,start,order)
+ }else if(!saved||members.length<team.length){
+  const first=members.length,n=(saved?team.length:size)-first
+  const values=Array.from({length:n},(_,j)=>{
+   const u=team[first+j]
    if(!u)return ['','']
    return [/^[=+@-]/.test(u.name)?"'"+u.name:u.name,u.persons||1]
   })
-  if(values.length)sh.getRange(8+first,3,values.length,2).setValues(values)
+  attached?.verify?.()
+  const snapshot=range.getValues()
+  check(rows.every((row,i)=>i<first||[0,1,...inputs].every(j=>snapshot[i][j]===row[j])),'Cambio simultáneo en '+sh.getName())
+  if(n)sh.getRange(8+first,3,n,2).setValues(values)
+  if(attached?.data&&first===43){
+   p.setProperty('transfer192.'+id,sign(JSON.stringify(attached.data)))
+   for(const col of [6,13])sh.getRange(51,col,attached.data.length,6).setValues(attached.data.map(row=>row.slice(col-1,col+5)))
+   attached.grid.forEach((row,i)=>grid[43+i]=row)
+   saveGrid192(gridKey,grid)
+  }
   SpreadsheetApp.flush()
-  p.setProperty(key,JSON.stringify(main.map(u=>u.id)))
+  p.setProperty(key,JSON.stringify(order))
  }
- if(main.length)mirror130(sh,main,d,start,true)
- if(team.length>43||legacyExtras)extras150(ss,d,start,team.slice(43))
+ if(!saved||members.length<team.length||extra||moved||!p.getProperty('numbered192.'+id)){
+  sh.getRange(8,2,size,1).setValues(grid.map((_,i)=>[i<team.length?i+1:'']))
+  p.setProperty('numbered192.'+id,'1')
+ }
+ if(team.length)mirror130(sh,team,d,start,true)
+ if(extra){
+  attached.verify?.()
+  extra.setName('Respaldo Altas '+start)
+  extra.hideSheet()
+  p.deleteProperty('transfer192.'+id)
+ }
 }
 
 function active171(d,date){
@@ -722,7 +827,7 @@ function open171(d,r){
   return {period171:{start,ids:[]}}
  }
  check(sh,'No se encuentra '+name+'. Revisa la fecha y el nombre.')
- const data=sh.getRange('C8:R50'),rows=data.getValues(),formulas=data.getFormulas(),ids=[]
+ const data=sh.getRange(8,3,capacity192(sh),16),rows=data.getValues(),formulas=data.getFormulas(),ids=[]
  const grid=rows.map((row,i)=>{
   const name=String(row[0]).trim()
   const matches=d.users.filter(u=>!u.hidden&&u.id!=='jefe'&&u.name.trim()===name)
@@ -740,7 +845,7 @@ function open171(d,r){
  })
  check(cuts.every(e=>ids.includes(e.id)),'Faltan trabajadores con cortes en la pestaña')
  const id=sh.getSheetId()
- p.setProperty('grid'+id,JSON.stringify(grid))
+ saveGrid192('grid'+id,grid)
  p.setProperty('members'+id,JSON.stringify(ids))
  p.setProperty('period'+id,start)
  p.deleteProperty('error151')
@@ -777,63 +882,39 @@ function editList181(d,r){
 
 // Reordenar solo si la hoja todavía coincide con la última sincronización.
 function align181(ss,sh,d,start,order,validateOnly=false){
- const p=props(),key='members'+sh.getSheetId(),main=JSON.parse(p.getProperty(key)||'null')
- check(main,'Falta vincular la quincena')
- const extra=ss.getSheetByName('Altas '+start)
- const n=extra?extra.getLastRow()-7:0
- const ids=main.concat(n?extra.getRange(8,1,n,1).getValues().flat():[])
+ const p=props(),key='members'+sh.getSheetId(),ids=JSON.parse(p.getProperty(key)||'null')
+ check(ids,'Falta vincular la quincena')
+ check(!ss.getSheetByName('Altas '+start),'Sincroniza para integrar Altas antes de reorganizar')
  if(ids.every((id,i)=>id===order[i]))return
- const blocks=[],records=new Map()
- for(const [sheet,offset,size] of [[sh,0,43],[extra,43,n]]){
-  if(!size)continue
-  const k='grid'+sheet.getSheetId(),grid=JSON.parse(p.getProperty(k)||'null')
-  check(grid?.length===size,'Revisa la vinculación de '+sheet.getName())
-  const width=offset?21:27,range=sheet.getRange(8,1,size,width)
-  const values=range.getValues(),formulas=range.getFormulas()
-  blocks.push({sheet,offset,size,k,grid,values,formulas,range})
-  for(let i=0;i<size;i++){
-   const id=ids[offset+i],row=values[i],user=d.users.find(u=>u.id===id)
-   const msg='Sincroniza y revisa '+sheet.getName()+' fila '+(8+i)
-   check(String(row[2]).trim()===(user?.name||'')&&(!offset||row[0]===id),msg)
-   grid[i].forEach((q,j)=>{
-    const col=5+j+(j>=6?1:0)
-    check(!formulas[i][col]&&(row[col]||0)===q,msg)
-   })
-   if(!id){
-    check(![4,18,23,26].some(j=>row[j]||formulas[i][j]),msg)
-    continue
-   }
-   check(!records.has(id),msg)
-   const dest=order.indexOf(id)
-   if(dest<0)check(!grid[i].some(Boolean),msg)
-   if(!offset&&(dest<0||dest>=43))check(![4,18,23,26].some(j=>row[j]||formulas[i][j]),msg)
-   records.set(id,{row,grid:grid[i],offset})
-  }
- }
+ const k='grid'+sh.getSheetId(),grid=readGrid192(k),size=grid.length
+ check(size>=ids.length&&size>=order.length,'Sincroniza la quincena antes de reorganizar')
+ const range=sh.getRange(8,1,size,27)
+ const values=range.getValues(),formulas=range.getFormulas(),records=new Map()
  const movable=[2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,21,23,26]
- const batches=blocks.map(({sheet,offset,size,k,values,formulas,grid})=>{
-  const next=values.map((old,i)=>{
-   const id=order[offset+i],record=records.get(id)
-   const row=old.map((v,j)=>formulas[i][j]||v)
-   grid[i]=record?.grid||Array(12).fill(0)
-   if(offset&&!id)return row.map(()=>'')
-   if(offset)row[0]=id
-   for(const j of movable){
-    if(j>=row.length)continue
-    check(!formulas[i][j],'Revisa las fórmulas de entrada en '+sheet.getName())
-    row[j]=record?.row[j]??(j===21?d.cfg.price/100:j===3&&id?1:'')
-   }
-   if(id&&!record)row[2]=d.users.find(u=>u.id===id).name
-   return row.map((v,j)=>!formulas[i][j]&&typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:v)
-  })
-  return {next,k,grid:offset?grid.slice(0,Math.max(0,order.length-43)):grid}
- })
+ for(let i=0;i<size;i++){
+  const id=ids[i],row=values[i],user=d.users.find(u=>u.id===id)
+  const msg='Sincroniza y revisa '+sh.getName()+' fila '+(8+i)
+  check(String(row[2]).trim()===(user?.name||'')&&movable.every(j=>!formulas[i][j]),msg)
+  grid[i].forEach((q,j)=>check((row[5+j+(j>=6?1:0)]||0)===q,msg))
+  if(!id||!order.includes(id))check(!grid[i].some(Boolean)&&![4,18,23,26].some(j=>row[j]),msg)
+  if(!id)continue
+  check(!records.has(id),msg)
+  records.set(id,{row,base:grid[i]})
+ }
  if(validateOnly)return
- blocks.forEach(({range,values})=>check(JSON.stringify(range.getValues())===JSON.stringify(values),'Cambio simultáneo en la hoja'))
- blocks.forEach(({range},i)=>range.setValues(batches[i].next))
+ const next=values.map((old,i)=>{
+  const id=order[i],record=records.get(id)
+  const row=old.map((v,j)=>formulas[i][j]||v)
+  grid[i]=record?.base||Array(12).fill(0)
+  for(const j of movable)row[j]=record?.row[j]??(j===21?d.cfg.price/100:j===3&&id?1:'')
+  if(id&&!record)row[2]=d.users.find(u=>u.id===id).name
+  return row.map((v,j)=>!formulas[i][j]&&typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:v)
+ })
+ check(JSON.stringify(range.getValues())===JSON.stringify(values)&&JSON.stringify(range.getFormulas())===JSON.stringify(formulas),'Cambio simultáneo en la hoja')
+ range.setValues(next)
  SpreadsheetApp.flush()
- for(const b of batches)p.setProperty(b.k,JSON.stringify(b.grid))
- p.setProperty(key,JSON.stringify(order.slice(0,43)))
+ saveGrid192(k,grid)
+ p.setProperty(key,JSON.stringify(order))
 }
 
 // Las temporales se guardan fuera de las hojas y del historial.
