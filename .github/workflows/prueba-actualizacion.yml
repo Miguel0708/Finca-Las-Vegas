@@ -1,0 +1,71 @@
+name: Probar actualización 1.9.1 a 1.9.2
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -UseBasicParsing https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.1/FincaLasVegas-1.9.1.exe -OutFile previous.exe
+          if ((Get-FileHash previous.exe).Hash -ne '4bafbecd387369a778a030443ac81615aec3bf0566bfdf735a455301126228a2') { throw 'Descarga de 1.9.1' }
+          $setup = Start-Process .\previous.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($setup.ExitCode) { throw 'install' }
+          $path = "$env:LOCALAPPDATA\Programs\Finca Las Vegas\Finca.exe"
+          $app = Start-Process $path -PassThru
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          $root=[System.Windows.Automation.AutomationElement]::RootElement
+          $scope=[System.Windows.Automation.TreeScope]
+          $ae=[System.Windows.Automation.AutomationElement]
+          $condition=New-Object System.Windows.Automation.PropertyCondition($ae::ProcessIdProperty,$app.Id)
+          $button=New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty,'Actualizar ahora')
+          $clicked=$false
+          for ($i=0;$i -lt 60;$i++){
+            Start-Sleep 2
+            if (!$clicked) {
+              foreach($w in $root.FindAll($scope::Children,$condition)){
+                Write-Host $w.Current.Name
+                $b=$w.FindFirst($scope::Descendants,$button)
+                if($b){
+                  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Write-Host 'Confirmada desde el aviso de la 1.9.1'
+                  $clicked=$true
+                  break
+                }
+              }
+            } else {
+              $new=Get-Process Finca -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path -and $_.Id -ne $app.Id }
+              if ($new -and (Get-Item $path).VersionInfo.ProductVersion.StartsWith('1.9.2') -and $new.MainWindowTitle -match '1.9.2'){
+                Write-Host 'Windows actualizado y abierto en 1.9.2'
+                exit 0
+              }
+            }
+          }
+          throw 'No se confirmó el reinicio en 1.9.2'
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Probar en emulador de Android
+        run: |
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager 'system-images;android-33;google_apis;x86_64' 'emulator' > /tmp/sdk.log
+          echo no | avdmanager create avd -n prueba -k 'system-images;android-33;google_apis;x86_64'
+          emulator -avd prueba -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          timeout 150 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install descargas/FincaLasVegas-1.9.1.apk
+          adb shell appops set ni.lasvegas.cosecha REQUEST_INSTALL_PACKAGES allow
+          adb shell am start -n ni.lasvegas.cosecha/.Main
+          python3 tests/upgrade.py
