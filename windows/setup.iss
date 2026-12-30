@@ -1,14 +1,14 @@
 [Setup]
 AppId=FincaLasVegas.Windows
 AppName=Finca Las Vegas
-AppVersion=1.9.0
+AppVersion=1.9.1
 DefaultDirName={localappdata}\Programs\Finca Las Vegas
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DisableDirPage=no
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=FincaLasVegas-1.9.0
+OutputBaseFilename=FincaLasVegas-1.9.1
 SetupIconFile=finca.ico
 UninstallDisplayIcon={app}\Finca.exe
 WizardStyle=modern
@@ -24,3 +24,9 @@ Name: "{userprograms}\Finca Las Vegas"; Filename: "{app}\Finca.exe"
 Name: "{userdesktop}\Finca Las Vegas"; Filename: "{app}\Finca.exe"; Tasks: desktop
 [Run]
 Filename: "{app}\Finca.exe"; Description: "Abrir Finca Las Vegas"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Finca.exe"; Flags: nowait runasoriginaluser; Check: IsFincaUpdate
+[Code]
+function IsFincaUpdate: Boolean;
+begin
+ Result := WizardSilent and (ExpandConstant('{param:FINCAUPDATE|0}') = '1');
+end;
