@@ -9,10 +9,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: v1.8.1
+          ref: v1.8.0
           persist-credentials: false
       - run: |
-          echo 'edb7ecf6b440cadf902a8e6dae659d4fe39a38ad8bf08bd818554e0460f50b3f  descargas/FincaLasVegas-1.8.1.apk' | sha256sum -c -
-          gh release upload v1.8.1 descargas/FincaLasVegas-1.8.1.apk
+          echo '7ef0b3f5aae39db2fa814166fa8c3281e4084d9b933499e71328cd2a8eb3ef2a  descargas/FincaLasVegas-1.8.0.apk' | sha256sum -c -
+          gh release upload v1.8.0 descargas/FincaLasVegas-1.8.0.apk
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,4 +1,4 @@
-# Finca Las Vegas 1.8.1 · Quincenas manuales
+# Finca Las Vegas 1.8.0 · Quincenas manuales
 
 ## Inicio manual · 1.7.1
 
@@ -106,7 +106,7 @@ Con tarifa C$85, registra 3.25 latas con una cuenta de prueba. El jefe debe ver 
 
 La versión usa una firma de prueba y un registro en Sheets que se lee completo al consultar. El rendimiento dependerá de la cuota de Apps Script y del volumen acumulado. Prueba primero con pocas cuentas. Si aparecen demoras o errores, revisa Ejecuciones en Apps Script y actualiza el resumen antes de repetir una operación de dinero.
 
-## Organizar una quincena · Android 1.8.1
+## Organizar una quincena · Android 1.8.0
 
 Guarda una copia de la base y de 26-27. Actualiza Finca.gs en la implementación existente y conserva la URL. Instala la APK sobre la anterior. Inicia sesión como jefe y pulsa Sincronizar ahora.
 

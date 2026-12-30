@@ -90,7 +90,7 @@ function editList(start,i,step){
 }
 function listEditor(start){
  if(!boss()||!db.manual?.includes(start))return ''
- if(!db.retired)return '<aside>Actualiza Finca.gs a 1.8.1 para organizar la lista.</aside>'
+ if(!db.retired)return '<aside>Actualiza Finca.gs a 1.8.0 para organizar la lista.</aside>'
  const team=periodWorkers(start)
  return '<details class=picker14 data-worker="manage"><summary>Organizar quincena · '+team.length+'</summary><aside>Las flechas cambian el orden en la app y en 26-27.</aside>'+team.map((u,i)=>{
   const action=step=>"editList('"+start+"',"+i+","+step+")"
@@ -221,7 +221,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.8.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.8.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
