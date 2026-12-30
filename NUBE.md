@@ -115,3 +115,10 @@ En Quincena selecciona un período vinculado y abre Organizar quincena. También
 Quitar retira a la persona del recuento de esa quincena. Conserva su cuenta y su historial. Si ya tiene latas o movimientos confirmados, aparece en Retirados con movimientos y conserva su fila al final de la lista y sus importes en los totales. Para volver a incorporarla en la quincena vigente, búscala en Equipo y pulsa Agregar a esta quincena. No se puede retirar a alguien con solicitudes pendientes ni modificar una planilla cerrada. Las hojas históricas importadas conservan su orden.
 
 Si aparece un conflicto, revisa la fila indicada y sincroniza antes de continuar. No cambies manualmente el orden en Sheets. Los cambios en la lista afectan solo a la quincena seleccionada.
+
+## 1.9.0 · Entrega de claves
+Actualiza Finca.gs en el proyecto actual y publica una nueva versión de la misma implementación. Conserva la URL y las propiedades privadas del script. Actualiza ambas apps y sincroniza antes de generar claves. Las versiones anteriores solo guardaban verificadores.
+
+En Equipo → Registro permanente o Registro del subjefe, abre Ver clave temporal con conexión. Solo se recuperan las temporales emitidas con la app y nube actualizadas. Los responsables pueden copiar la clave al portapapeles del sistema. Bórrala tras entregarla. Una clave personalizada queda privada. Generar otra invalida la anterior.
+
+Las temporales pasan por HTTPS y se cifran con XChaCha20-Poly1305 de @noble/ciphers 1.3.0 en Apps Script. El secreto del proyecto protege las propiedades. Restringe el acceso de edición al script y a la hoja a personas de confianza. Al cambiar la contraseña se elimina la copia temporal.

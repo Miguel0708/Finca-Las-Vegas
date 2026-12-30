@@ -39,7 +39,7 @@ class Program {
   if(!first){MessageBox.Show("Finca Las Vegas ya está abierta.");return;}
   ApplicationConfiguration.Initialize();
   Directory.CreateDirectory(Vault.dir);
-  var form=new Form{Text="Finca Las Vegas · 1.8.0",WindowState=FormWindowState.Maximized,MinimumSize=new System.Drawing.Size(900,620),Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)};
+  var form=new Form{Text="Finca Las Vegas · 1.9.0",WindowState=FormWindowState.Maximized,MinimumSize=new System.Drawing.Size(900,620),Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)};
   var view=new WebView2{Dock=DockStyle.Fill};
   form.Controls.Add(view);
   using var tray=new NotifyIcon{Icon=form.Icon,Visible=true,Text="Finca Las Vegas"};

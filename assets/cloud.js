@@ -100,7 +100,7 @@ function listEditor(start){
 function team(){
  const start=fortnightStart(day()),current=periodWorkers(start)
  const summary=manualTeam(start)?card('<h2>Quincena · '+start+'</h2>'+(db.teams?'<b>'+current.length+' registrados</b>'+listEditor(start):'Actualiza Finca.gs a 1.7.0 y sincroniza.')):''
- return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card('<h2>Registro de trabajadores</h2><aside>Busca y agrega en el orden de la jornada. Cada quincena empieza con una lista vacía.</aside><label>Buscar o agregar por nombre<input id=name oninput="registry()" placeholder="Nombre y apellido"></label><div id=matches></div>'+(db.imported?'':btn('Importar Cosecha130.json','Phone.choose()',true)))+summary+card('<h2>Registro permanente · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+addControl(u,start)+(u.off?'Inactivo':'Activo')+historyBox(u)+btn('Generar clave y activar','issue('+db.users.indexOf(u)+')')+btn('Editar nombre','edit('+db.users.indexOf(u)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+db.users.indexOf(u)+')',true):'')+'</details>').join(''))
+ return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card('<h2>Registro de trabajadores</h2><aside>Busca y agrega en el orden de la jornada. Cada quincena empieza con una lista vacía.</aside><label>Buscar o agregar por nombre<input id=name oninput="registry()" placeholder="Nombre y apellido"></label><div id=matches></div>'+(db.imported?'':btn('Importar Cosecha130.json','Phone.choose()',true)))+summary+card('<h2>Registro permanente · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+addControl(u,start)+(u.off?'Inactivo':'Activo')+historyBox(u)+keyControl190(u)+btn('Generar clave y activar','issue('+db.users.indexOf(u)+')')+btn('Editar nombre','edit('+db.users.indexOf(u)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+db.users.indexOf(u)+')',true):'')+'</details>').join(''))
 }
 function historyBox(u){if(!u.history)return '';let [a,b,c]=u.history;return '<p><b>Historial · '+qty(a+b+c)+' latas</b></p>Octubre · '+a+' × C$ 130<br>Noviembre · '+b+' × C$ 100<br>Hoja1 · '+c+' × C$ 85<aside>Pagos sin verificar. Excluido del saldo.</aside>'}
 function period(date,mode){
@@ -204,6 +204,7 @@ function receive(raw){
   if(!quiet)alert(v.error+(v.retry&&db?' · Sincroniza y verifica antes de repetir.':''))
   return
  }
+ if(r.op==='reveal190'){say('');done(v);return}
  if(db&&db.signal!==v.signal&&v.signal)Phone.notice(v.signal.endsWith('|Adelanto')?'Nueva solicitud de adelanto':v.signal.endsWith('|Corte')?'Nuevo corte registrado':v.signal.endsWith('|Pago')?'Pago registrado':v.signal.endsWith('|settings')?'Se actualizaron las condiciones de corte':'Hay novedades en tu cuenta. Revisa los movimientos.')
  if(db?.calendar&&v.calendar&&session.lastPeriod&&session.lastPeriod!==fortnightStart(day())&&weekStart===session.lastPeriod)weekStart=period(day(),1)
  if(v.calendar&&(!db||!db.calendar)){weekMode='date';weekStart=period(day(),1)}
@@ -221,7 +222,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.8.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -300,12 +301,12 @@ function ingest(text){
 function issue(i){
  const u=db.users[i],p=random(),name=i?u.name:val('name')
  if(!name||i&&!confirm('¿Restablecer la clave de '+name+'?'))return
- send({op:'issue',target:i?u.id:'',name,pass:proof(p,i?u.id:'cafe'+String(db.users.length).padStart(3,'0')),expectedCount:db.users.length},v=>{render();alert(name+' · '+(i?u.id:v.users[v.users.length-1].id)+'\nContraseña temporal: '+p)})
+ send({op:'issue',target:i?u.id:'',name,temporary:db.vault190?p:undefined,pass:proof(p,i?u.id:'cafe'+String(db.users.length).padStart(3,'0')),expectedCount:db.users.length},v=>{render();alert(name+' · '+(i?u.id:v.users[v.users.length-1].id)+'\nContraseña temporal: '+p)})
 }
 function batch(){
  const list=workers().filter(u=>!u.enabled).slice(0,100).map(u=>({...u,p:random()}))
  if(!confirm('Activar '+list.length+' cuentas nuevas. Guarda la lista privada en PDF antes de volver.'))return
- send({op:'batch',list:list.map(u=>({id:u.id,pass:proof(u.p,u.id)}))},()=>report('<h2>Claves temporales</h2><p>Privado · Entregar individualmente</p><table>'+list.map(u=>'<tr><td>'+esc(u.name)+'</td><td>'+u.id+'</td><td>'+u.p+'</td></tr>').join('')+'</table>'))
+ send({op:'batch',list:list.map(u=>({id:u.id,temporary:db.vault190?u.p:undefined,pass:proof(u.p,u.id)}))},()=>report('<h2>Claves temporales</h2><p>Privado · Entregar individualmente</p><table>'+list.map(u=>'<tr><td>'+esc(u.name)+'</td><td>'+u.id+'</td><td>'+u.p+'</td></tr>').join('')+'</table>'))
 }
 function edit(i){let u=db.users[i],name=prompt('Nombre completo',u.name);if(name)send({op:'edit',target:u.id,name})}
 function toggle(i){send({op:'toggle',target:db.users[i].id})}
@@ -509,7 +510,7 @@ function editCell(index,i,j=0){
 
 function deputyPanel(){
  const people=workers()
- const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>'+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
+ const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>' +keyControl190(u)+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
  const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+'<aside>Escribe el total del día por trabajador. Los cambios se envían al guardar la jornada.</aside>')
  show('<small>Subjefe · '+esc(session.last)+'</small>'+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
 }
@@ -530,3 +531,33 @@ function auto(){
 }
 setInterval(auto,30000);addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
 if(db&&!db.temp&&Number(db.token.split('.')[0])>Date.now()){me=db.users.find(u=>u.id===db.id);render();auto()}else logout(true)
+
+function keyControl190(u){
+ if(!db.vault190)return '<aside>Actualiza Finca.gs a 1.9.0 y sincroniza.</aside>'
+ if(u.off||!u.enabled)return ''
+ if(!u.temp)return '<aside>Contraseña personalizada</aside>'
+ return btn('👁 Ver clave temporal','revealKey190('+db.users.indexOf(u)+')',true)
+}
+function revealKey190(i){
+ const u=db.users[i]
+ send({op:'reveal190',target:u.id},v=>{
+  if(document.hidden||!/^[a-f0-9]{16}$/.test(v.temporary))return
+  const panel=document.createElement('dialog')
+  panel.style.cssText='border:0;border-radius:18px;padding:26px;color:#103e30;max-width:90vw'
+  panel.innerHTML='<h2>'+esc(u.name)+'</h2><p>'+esc(u.id)+' · Clave temporal</p><strong></strong><p>Se ocultará en 30 segundos.</p><button>Copiar clave</button><button class=alt>Ocultar</button>'
+  panel.querySelector('strong').textContent=v.temporary
+  const hide=()=>panel.close()
+  const timer=setTimeout(hide,30000)
+  document.addEventListener('visibilitychange',hide)
+  panel.onclose=()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',hide);panel.remove()}
+  panel.querySelector('button').onclick=async e=>{
+   try{
+    if(Phone.copyKey)Phone.copyKey(v.temporary)
+    else await navigator.clipboard.writeText(v.temporary)
+    hide();say('Clave copiada. Borra el portapapeles después de entregarla.')
+   }catch{alert('Selecciona la clave y cópiala manualmente.')}
+  }
+  panel.lastElementChild.onclick=hide
+  document.body.append(panel);panel.showModal()
+ })
+}

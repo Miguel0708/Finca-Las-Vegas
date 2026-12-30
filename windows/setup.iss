@@ -1,0 +1,26 @@
+[Setup]
+AppId=FincaLasVegas.Windows
+AppName=Finca Las Vegas
+AppVersion=1.9.0
+DefaultDirName={localappdata}\Programs\Finca Las Vegas
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+DisableDirPage=no
+DisableProgramGroupPage=yes
+OutputDir=..\dist
+OutputBaseFilename=FincaLasVegas-1.9.0
+SetupIconFile=finca.ico
+UninstallDisplayIcon={app}\Finca.exe
+WizardStyle=modern
+Compression=lzma2/fast
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+[Tasks]
+Name: "desktop"; Description: "Crear acceso directo en el escritorio"
+[Files]
+Source: "..\dist\Finca.exe"; DestDir: "{app}"; Flags: ignoreversion
+[Icons]
+Name: "{userprograms}\Finca Las Vegas"; Filename: "{app}\Finca.exe"
+Name: "{userdesktop}\Finca Las Vegas"; Filename: "{app}\Finca.exe"; Tasks: desktop
+[Run]
+Filename: "{app}\Finca.exe"; Description: "Abrir Finca Las Vegas"; Flags: nowait postinstall skipifsilent

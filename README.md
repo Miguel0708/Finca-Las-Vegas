@@ -1,15 +1,15 @@
 # Finca Las Vegas
 
-## Windows y Android 1.8.0
+## Windows y Android 1.9.0
 
-[Descargar EXE para Windows 10/11 x64](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.8.0/FincaLasVegas-1.8.0.exe) · [Ver ambas descargas](https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest)
+[Descargar EXE para Windows 10/11 x64](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.0/FincaLasVegas-1.9.0.exe) · [Ver ambas descargas](https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest)
 
-Abre el EXE con Microsoft Edge WebView2 instalado. En Nube pega la misma URL /exec de Android, guarda e inicia sesión con tu usuario. Si ya tienes nube, evita la primera activación y la importación de datos. Comprueba la quincena antes de editar. La sesión de Windows se guarda cifrada en el perfil del usuario. Cierra sesión si compartes ese perfil. En PC la sincronización y los avisos funcionan mientras la aplicación está abierta.
+Ejecuta el instalador EXE con Microsoft Edge WebView2 instalado. En Nube pega la misma URL /exec de Android, guarda e inicia sesión con tu usuario. Si ya tienes nube, evita la primera activación y la importación de datos. Comprueba la quincena antes de editar. La sesión de Windows se guarda cifrada en el perfil del usuario. Cierra sesión si compartes ese perfil. En PC la sincronización y los avisos funcionan mientras la aplicación está abierta.
 
-En ambas plataformas pulsa **Buscar actualizaciones en GitHub** en Nube. Compara la versión y descarga el archivo de tu plataforma. En Windows cierra la aplicación y reemplaza el EXE. En Android instala la APK encima de la anterior.
+En ambas plataformas pulsa **Buscar actualizaciones en GitHub** en Nube. Compara la versión y descarga el archivo de tu plataforma. En Windows cierra la aplicación y ejecuta el nuevo instalador. En Android instala la APK encima de la anterior.
 
 
-[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.8.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
+[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.9.0.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
 
 Aplicación para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
 

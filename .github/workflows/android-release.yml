@@ -19,10 +19,19 @@ jobs:
           if ($LASTEXITCODE) { throw 'publish' }
           $test = Start-Process dist/Finca.exe -ArgumentList '--test' -Wait -PassThru
           if ($test.ExitCode) { throw 'test' }
-          Move-Item dist/Finca.exe dist/FincaLasVegas-1.8.0.exe
-          if ((Get-FileHash descargas/FincaLasVegas-1.8.0.apk).Hash -ne '0f10a47d4e6543de256779df1c95df381a58acf1f0cb8398a68596c7dc83edc5') { throw 'APK' }
+          if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows/setup.iss
+          if ($LASTEXITCODE) { throw 'Inno Setup' }
+          $dest = "$env:LOCALAPPDATA\Programs\Finca Las Vegas"
+          $setup = Start-Process dist/FincaLasVegas-1.9.0.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($setup.ExitCode -or !(Test-Path "$dest\Finca.exe")) { throw 'install' }
+          $check = Start-Process "$dest\Finca.exe" -ArgumentList '--test' -Wait -PassThru
+          if ($check.ExitCode) { throw 'installed test' }
+          Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
+          if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.0.apk).Hash -ne '563957c5e6858a0f1dec0cbd46ab84138ce55248060098fb17ee84e675a29113') { throw 'APK' }
       - name: Adjuntar al lanzamiento existente
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v1.8.0 dist/FincaLasVegas-1.8.0.exe descargas/FincaLasVegas-1.8.0.apk --clobber
+          gh release upload v1.9.0 dist/FincaLasVegas-1.9.0.exe descargas/FincaLasVegas-1.9.0.apk --clobber
