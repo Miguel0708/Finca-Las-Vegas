@@ -1,7 +1,5 @@
 # Finca Las Vegas
 
-[Descargar IPA para iPhone 1.8.0 sin firmar](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.8.0.ipa) · [Instalar desde Windows](ios/INSTALAR.md)
-
 ## Android 1.7.1
 
 [Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.7.1.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
