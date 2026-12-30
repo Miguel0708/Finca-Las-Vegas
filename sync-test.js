@@ -165,3 +165,19 @@ assert.throws(()=>align([]))
 assert.throws(()=>ctx.change(d171,'cafe001',{op:'list181',start:monday,step:0}))
 assert.throws(()=>ctx.deputyChange(d171,{op:'list181',start:monday,step:0}))
 console.log('OK orden, retiros, fórmulas, adelantos, permisos y conflictos')
+
+// Las cuentas trabajadoras de clientes antiguos tampoco pueden enviar cortes.
+for (const review of [false,true]){
+ const plan={users:[{id:'cafe001'}],events:[],closes:[],cfg:{price:8500,min:100,max:50000,limit:2,review}}
+ const worker='cafe001'
+ const cut={op:'record',type:'Corte',target:worker,q:5,date:'2026-12-19',price:8500}
+ for(const op of ['record','correct','daily','fast','decide','replace','settings']){
+  assert.throws(()=>ctx.change(plan,worker,{...cut,op}),/Solo el jefe/)
+ }
+ const request=ctx.change(plan,worker,{...cut,type:'Adelanto',c:500,note:'Transporte',target:'cafe002'})
+ assert.equal(request.event.q,0)
+ assert.equal(request.event.id,worker)
+ assert.equal(request.event.status,'Pendiente')
+ assert.equal(plan.events.length,0)
+}
+console.log('OK trabajador sin registro de cortes, con adelanto propio y sin modificar el saldo')

@@ -8,9 +8,9 @@ with sync_playwright() as pw:
  server.goto('http://127.0.0.1:8872/index.html')
  server.evaluate("""()=>{
  const store={activation:'secret',secret:'test'},log=[]
- const PropertiesService={getScriptProperties:()=>({getProperty:k=>store[k],deleteProperty:k=>delete store[k]})}
+ const PropertiesService={getScriptProperties:()=>({getProperty:k=>store[k],setProperties:v=>Object.assign(store,v),deleteProperty:k=>delete store[k]})}
  const CacheService={getScriptCache:()=>({get:()=>0,remove:()=>{},put:()=>{}})}
- const Utilities={getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:s=>s,base64EncodeWebSafe:s=>btoa(s),formatDate:()=>new Date(Date.now()-21600000).toISOString().slice(0,10)}
+ const Utilities={getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:s=>s.startsWith("temporal/")?Array(32).fill(3):s,base64EncodeWebSafe:s=>btoa(s),formatDate:()=>new Date(Date.now()-21600000).toISOString().slice(0,10)}
  const SpreadsheetApp={flush:()=>{},openById:()=>({getSheetByName:()=>({getLastRow:()=>log.length+1,appendRow:r=>log.push(r),getRange:()=>({getValues:()=>log})})})}
  const LockService={getScriptLock:()=>({waitLock:()=>{},hasLock:()=>false})}
  const ContentService={MimeType:{},createTextOutput:s=>({setMimeType:()=>s})}
@@ -133,15 +133,23 @@ with sync_playwright() as pw:
   send(a,"send({op:'correct',target:'cafe001',date:db.events[0].date,q:1.25,before:2,price:8500})")
  denied=w("JSON.stringify({id:db.id,token:db.token,key:key(),op:'toggle',target:db.id})")
  assert 'error' in json.loads(server.evaluate('r=>post(r)',denied))
- w("q.value=1.1;record('Corte')")
- assert w('queued().length')==0
- w("""q.value=3.25;record('Corte');receive(JSON.stringify({error:'offline',retry:true}))""")
- assert w('queued().length')==1
+ assert w("!document.getElementById('q') && !document.body.innerText.includes('Registrar corte')")
+ w("record('Corte');quick();dailyForm();editCell(0,0)")
+ assert w('queued().length===0 && !pending')
+ for op in ['record','daily','fast','correct','settings','decide','archive','replace','import']:
+  req=w("JSON.stringify({op:'"+op+"',type:'Corte',id:db.id,target:db.id,date:day(),price:8500,q:3.25,before:0,list:[{id:db.id,q:3.25,before:0,price:8500}],token:db.token,key:key()})")
+  assert 'Acceso denegado' in json.loads(server.evaluate('r=>post(r)',req))['error'],op
+ w("session.queue.push({id:db.id,key:key(),op:'record',type:'Corte',q:3.25,c:27625,date:day()});render();flush()")
+ assert w("queued()[0].error && !pending && document.body.innerText.includes('sin reenviar')")
+ send(w,'flush(true)')
+ assert w("db.events.length===1 && totals(db.events).gross===10625")
+ w("discard(0)")
+ send(a,"send({op:'correct',target:'cafe001',date:day(),q:3.25,before:0,price:8500})")
+ w("tab=1;render();amount.value=100;note.value='Prueba';record('Adelanto');receive(JSON.stringify({error:'offline',retry:true}))")
+ assert w("queued().length===1 && queued()[0].type==='Adelanto'")
  r=send(w,'flush()')
- assert len(json.loads(server.evaluate('r=>post(r)',r))['events'])==2
- send(w,"tab=1;render();amount.value=100;note.value='Prueba';record('Adelanto')")
+ assert len(json.loads(server.evaluate('r=>post(r)',r))['events'])==3
  send(a,'flush(true)')
- send(a,'decide(1,true)')
  send(a,'decide(0,true)')
  assert a('totals(db.events).net')==59500
  send(a,'decide(0,true)')

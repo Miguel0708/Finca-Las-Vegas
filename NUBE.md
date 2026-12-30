@@ -1,3 +1,11 @@
+## 1.9.3 · Registro exclusivo del jefe y del subjefe
+
+En la base privada abre Extensiones → Apps Script. Sustituye el código por [Finca.gs](Finca.gs), guarda y selecciona Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar. Conserva la misma URL. Revisa que no queden implementaciones antiguas activas conectadas a la base. El jefe debe pulsar Sincronizar ahora y comprobar que desaparece el aviso de actualizar la nube.
+
+El bloqueo en el servidor requiere publicar la nueva versión del script. Solo el jefe y el subjefe deben tener permiso de registrar latas. Comprueba que los trabajadores no tengan acceso de edición a 26-27 ni a la base privada y que la cuenta del jefe sea privada. Los editores de 26-27 pueden cambiar los recuentos directamente en las celdas vinculadas.
+
+El trabajador consulta sus latas y salario y solicita adelantos. El jefe conserva los registros anteriores y puede revisar en Revisar los cortes pendientes que llegaron antes del cambio. Verifica las cantidades antes de aprobarlas. No es necesario repetir la importación.
+
 ## 1.9.2 · Una sola hoja por quincena
 
 1. Haz una copia de seguridad del archivo 26-27. Evita editarlo mientras se integra la primera vez.
@@ -100,11 +108,11 @@ Para importar, sigue los pasos 3 a 5 del inicio de esta guía.
 
 Revisa las identidades antes de activar usuarios. Usa **Generar claves de cuentas nuevas** para crear hasta 100 claves temporales. Selecciona **Imprimir o guardar PDF → Guardar como PDF** y almacena el listado privado. Entrega a cada persona únicamente su propia clave. Al salir de esa pantalla no podrás volver a verlas. Para reemplazar una, abre la ficha y genera otra. Desactivar conserva el historial y bloquea las siguientes consultas del usuario.
 
-En **Ajustes**, revisa la tarifa inicial de C$85, el rango de C$1 a C$500, el máximo de dos adelantos por quincena y la revisión de cortes. Son valores de prueba. El límite cuenta las solicitudes que no se rechazaron. Un adelanto puede superar el saldo y dejarlo negativo. Aprobar un adelanto todavía no lo descuenta. Confirma la entrega solo cuando se haya dado el efectivo. No se realizan transferencias desde la aplicación. Para registrar pagos o descuentos selecciona al trabajador en Resumen. Cada pago tiene su comprobante PDF.
+En **Ajustes**, revisa la tarifa inicial de C$85, el rango de C$1 a C$500, el máximo de dos adelantos por quincena. Son valores de prueba. El límite cuenta las solicitudes que no se rechazaron. Un adelanto puede superar el saldo y dejarlo negativo. Aprobar un adelanto todavía no lo descuenta. Confirma la entrega solo cuando se haya dado el efectivo. No se realizan transferencias desde la aplicación. Para registrar pagos o descuentos selecciona al trabajador en Resumen. Cada pago tiene su comprobante PDF.
 
 ## 5. Sincronización y cierre
 
-- La sesión ya iniciada permite guardar cortes y solicitudes sin conexión. Se reintentan en primer plano al recuperar internet, al reabrir o al sincronizar. Las decisiones del jefe requieren conexión. No borres la aplicación con registros pendientes. Si cambia el precio o se cierra el período, revisa los envíos rechazados con el jefe. El corte conserva la fecha de captura hasta 30 días atrás. El adelanto cuenta en la fecha en que llega al servidor.
+- Las solicitudes de adelanto se pueden guardar sin conexión. Al recuperar la conexión la aplicación las reintenta. Los cortes antiguos sin enviar quedan visibles para que el trabajador los consulte con el jefe antes de descartarlos.
 - Abre **Sincronizar ahora** para actualizar. En primer plano se consulta cada dos minutos cuando no se está editando. En segundo plano Android programa consultas de avisos aproximadamente cada 15 minutos con red. El ahorro de batería, el reinicio o el cierre forzoso pueden demorarlas. Abre la aplicación para reanudar. Los avisos pueden agrupar cambios.
 - Antes de cerrar, exige que todos sincronicen y resuelve los pendientes. En **Planillas** selecciona las fechas de la semana o quincena y pulsa **Cerrar planilla**. El cierre bloquea las fechas, incluso el resto del último día. No existe reapertura en esta versión. Se pueden emitir cierres solapados por semana y quincena. No sumes ambos informes. El neto del período excluye saldos anteriores. El cierre no paga ni borra la deuda.
 - **Registro** es el historial interno. Nunca cambies filas, orden ni contenido. Las demás pestañas son informes que se regeneran cada hora o mediante **Finca → Actualizar informes**. Los cambios manuales allí se sobrescriben. Administra importes y usuarios desde la app.
@@ -114,7 +122,7 @@ En **Ajustes**, revisa la tarifa inicial de C$85, el rango de C$1 a C$500, el m�
 
 Haz un ensayo en una hoja y despliegue de prueba separados si quieres evitar movimientos de prueba en el libro definitivo. Usa teléfonos de prueba sin vincular. El código de jefe y la URL corresponden a cada instalación. En el segundo teléfono usa Nube → Cambiar URL de la app web e introduce la dirección de ensayo antes del primer acceso. No publiques la dirección de ensayo para todo el equipo.
 
-Con tarifa C$85, registra 3.25 latas con una cuenta de prueba. El jefe debe ver el corte y aprobarlo. Comprueba C$276.25. Solicita C$100 con motivo. Al aprobar debe seguir figurando C$276.25. Tras confirmar entrega deben quedar C$176.25. Verifica el historial en ambos dispositivos, que otra cuenta no vea esos datos, la cola sin señal, el comprobante y la copia de Drive. No cierres fechas reales durante el ensayo.
+Con tarifa C$85, usa Recuento rápido como jefe o subjefe para ingresar 3.25 latas a una cuenta de prueba. Entra como trabajador y verifica que solo puedas consultar tus latas. Comprueba C$276.25. Solicita C$100 con motivo. Al aprobar debe seguir figurando C$276.25. Tras confirmar entrega deben quedar C$176.25. Verifica el historial en ambos dispositivos, que otra cuenta no vea esos datos, la cola sin señal, el comprobante y la copia de Drive. No cierres fechas reales durante el ensayo.
 
 La versión usa una firma de prueba y un registro en Sheets que se lee completo al consultar. El rendimiento dependerá de la cuota de Apps Script y del volumen acumulado. Prueba primero con pocas cuentas. Si aparecen demoras o errores, revisa Ejecuciones en Apps Script y actualiza el resumen antes de repetir una operación de dinero.
 

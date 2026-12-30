@@ -69,9 +69,9 @@ function totals(a){
 }
 function record(type){
  let admin=boss(),u=admin?db.users[selected]:me
- if(!u||admin!==['Descuento','Pago'].includes(type))return
- let q=type==='Corte'?Number(val('q')):0,c=q?Math.round(q*db.price):type==='Corte'?0:Math.round(Number(val('amount'))*100)
- if(!Number.isSafeInteger(c)||c<=0||q<0||!Number.isInteger(q*4))return alert('Cantidad inválida. Registra las latas en cuartos.')
+ if(!u||!(admin?['Descuento','Pago'].includes(type):type==='Adelanto'))return
+ let q=0,c=Math.round(Number(val('amount'))*100)
+ if(!Number.isSafeInteger(c)||c<=0)return alert('Importe inválido.')
  let note=q?'':val('note'),date=day(),a=rows(u.id)
  if(!q&&!note)return alert('Escribe el motivo o referencia')
  if(type==='Adelanto'){
@@ -80,7 +80,7 @@ function record(type){
  }
  if(admin&&c>totals(a).net)return alert('El importe supera el saldo')
  if(!confirm(type+' · '+u.name+' · '+(q?q+' latas · ':'')+cash(c)+' ¿Confirmar?'))return
- db.events.unshift({id:u.id,date,type,q,c,note,price:db.price,status:admin||q&&!db.review?'Confirmado':'Pendiente'})
+ db.events.unshift({id:u.id,date,type,q,c,note,price:db.price,status:admin?'Confirmado':'Pendiente'})
  save();render();Phone.notice(type==='Adelanto'?'Solicitud de adelanto pendiente':'Movimiento registrado')
 }
 function decide(i,accept){
@@ -93,13 +93,13 @@ function decide(i,accept){
  save();render();Phone.notice('Se actualizó un movimiento')
 }
 function settings(){
- return card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ return card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
 }
 function configure(){
  if(!boss())return
  let [price,min,max]=['price','min','max'].map(k=>Math.round(Number(val(k))*100)),limit=Number(val('limit'))
  if(![price,min,max,limit].every(Number.isSafeInteger)||price<=0||min<0||max<min||limit<0)return alert('Revisa los valores')
- Object.assign(db,{price,min,max,limit,review:$('review').checked});save();tab=0;render()
+ Object.assign(db,{price,min,max,limit,review:true});save();tab=0;render()
 }
 function feed(a){
  return a.map(e=>{
@@ -118,11 +118,10 @@ function dashboard(){
  }).join('')+'<aside>Ganancia bruta aprobada · Semana desde el lunes · Quincenas del 1 al 15 y del 16 al cierre del mes.</aside>')
  if(u&&u.history)html+=card(historyBox(u))
  if(!u&&db.imported)html+=card('Historial importado · '+qty(sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
- if(!boss())html+=card(field('q','Latas de hoy · '+cash(db.price)+' por lata','number','','0.25')+'<nav>'+[0,.25,.5,.75].map(x=>btn(x.toFixed(2).slice(1),'fraction('+x+')',true)).join('')+'</nav>'+btn('Registrar corte',"record('Corte')"))
+ if(!boss())html+=card('<b>Mis cortes</b><p>El jefe y el subjefe registran las latas. Si ves una diferencia, avísales para que revisen el recuento.</p>')
  else if(u)html+=card(field('amount','Importe en C$','number')+field('note','Motivo o referencia')+btn('Registrar pago entregado',"record('Pago')")+btn('Aplicar descuento',"record('Descuento')",true))
  return html+btn('Imprimir o guardar PDF','Phone.printPage()',true)+'<h2>Movimientos</h2>'+feed(a)
 }
-function fraction(x){$('q').value=(Math.floor(Number(val('q')))+x).toFixed(2)}
 function render(){
  let labels=boss()?['Resumen','Revisar','Equipo','Ajustes']:['Resumen','Adelantos']
  let body=tab===0?dashboard():tab===2?team():tab===3?settings():boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))

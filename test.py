@@ -16,11 +16,12 @@ with sync_playwright() as pw:
  ev("x=>ingest(x)",json.dumps(data))
  assert ev("db.users.length")==len(data)+1
  ev("issue(1);window.pwd=msg.split('temporal: ')[1].split('\\n')[0];login();user.value='cafe001';pass.value=pwd;enter();newpass.value='abcdefgh';changePass()")
- ev("q.value=1.1;record('Corte')")
+ assert ev("!document.getElementById('q') && !document.body.innerText.includes('Registrar corte')")
+ ev("record('Corte')")
  assert ev("db.events.length")==0
- ev("q.value=3.25;record('Corte');tab=1;render();amount.value=100;record('Adelanto')")
+ ev("db.events.push({id:me.id,type:'Corte',q:3.25,c:27625,status:'Confirmado',date:day(),price:8500});tab=1;render();amount.value=100;record('Adelanto')")
  assert ev("db.events.length")==1
- ev("note.value='Transporte';record('Adelanto');login();user.value='Miguel R';pass.value='12345678';enter();db.price=9000;decide(1,true);decide(0,true)")
+ ev("note.value='Transporte';record('Adelanto');login();user.value='Miguel R';pass.value='12345678';enter();db.price=9000;decide(0,true)")
  assert ev("totals(db.events).net")==27625
  ev("decide(0,true)")
  assert ev("totals(db.events).net")==17625

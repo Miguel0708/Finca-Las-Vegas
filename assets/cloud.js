@@ -43,6 +43,7 @@ function registry(){
  $('matches').innerHTML=query?found.map(u=>'<p>'+esc(u.name)+' · '+u.id+(inPeriod(u,start)?' · Ya incluido':btn('Agregar a esta quincena',"send({op:'join',target:'"+u.id+"'})",true))+'</p>').join('')+(found.some(u=>clean(u.name)===query)?'':btn('Crear nuevo y agregar','issue(0)')):''
 }
 function quick(date=day()){
+ if(!boss()&&db.id!=='subjefe')return
  if(db.id==='subjefe'&&date<fortnightStart(day())){
   if($('fastdate'))$('fastdate').value=$('fastdate').defaultValue
   return say('Solo puedes editar la quincena actual')
@@ -71,6 +72,7 @@ function fastList(){
  return [...document.querySelectorAll('.fast.changed')].map(el=>({id:el.id,q:el.valueAsNumber,before:+el.dataset.before,price:+el.dataset.price})).filter(t=>t.before!==t.q)
 }
 function saveFast(){
+ if(!boss()&&db.id!=='subjefe')return
  const list=fastList()
  if(!list.length)return say('Sin cambios')
  if(list.some(t=>!Number.isInteger(t.q*4)||t.q<0||t.q>1000))return alert('Usa 0 o cuartos de lata.')
@@ -143,7 +145,7 @@ function manualPanel(){
 }
 function settings(){
  const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
- return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+'<label><input style="width:auto" type=checkbox id=review '+(db.review?'checked':'')+'> Aprobar cada corte</label>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
 }
 function feed(a){
  return a.map(e=>{
@@ -169,11 +171,10 @@ function dashboard(){
  }).join('')+'<aside>Bruto del período · Incluye jornadas fechadas de Excel · Semana desde el lunes · El jefe establece el inicio de cada quincena.</aside>')
  if(u)html=individual(u)+html+(u.history?card(historyBox(u)):'')
  if(!u&&db.imported)html+=card('Historial importado · '+qty((db.priorOther||0)+sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
- if(!boss())html+=card(field('q','Latas de hoy · '+cash(db.price)+' por lata','number','','0.25')+'<nav>'+[0,.25,.5,.75].map(x=>btn(x.toFixed(2).slice(1),'fraction('+x+')',true)).join('')+'</nav>'+btn('Registrar corte',"record('Corte')"))
+ if(!boss())html+=card('<b>Mis cortes</b><p>El jefe y el subjefe registran las latas. Si ves una diferencia, avísales para que revisen el recuento.</p>')
  else if(u)html+=card(field('amount','Importe en C$','number')+field('note','Motivo o referencia')+btn('Registrar pago entregado',"record('Pago')")+btn('Aplicar descuento',"record('Descuento')",true))
  return html+btn('Imprimir o guardar PDF','Phone.printPage()',true)+'<h2>Movimientos</h2>'+feed(a)
 }
-function fraction(x){$('q').value=(Math.floor(Number(val('q')))+x).toFixed(2)}
 let session=JSON.parse(Phone.cache())||{queue:[]},db=session.db,me,selected=-1,tab=0,pending=null,screen='login'
 const boss=()=>db.id==='jefe',workers=()=>db.users.slice(1).filter(u=>!u.hidden).sort((a,b)=>(a.position??99999)-(b.position??99999)),key=()=>random()+random()
 const proof=(p,id)=>Phone.hash(p,'FincaLasVegas.1.'+id)
@@ -183,6 +184,7 @@ function save(){
  if(!Phone.store(JSON.stringify(session),auth,db?db.signal:''))alert('No se guardó en este teléfono. Verifica espacio disponible.')
 }
 function send(r,done,quiet=false){
+ if(db&&!boss()&&db.id!=='subjefe'&&!['sync','password'].includes(r.op)&&!(r.op==='record'&&r.type==='Adelanto'))return
  if(pending)return
  if(session.paused){say('Nube en pausa · Reanuda para conectar');return}
  if(db){r.id=db.id;r.token=db.token}
@@ -223,7 +225,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.2 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.3 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -313,14 +315,15 @@ function edit(i){let u=db.users[i],name=prompt('Nombre completo',u.name);if(name
 function toggle(i){send({op:'toggle',target:db.users[i].id})}
 function configure(){
  let [price,min,max]=['price','min','max'].map(k=>Math.round(Number(val(k))*100))
- send({op:'settings',price,min,max,limit:Number(val('limit')),review:$('review').checked})
+ send({op:'settings',price,min,max,limit:Number(val('limit')),review:true})
 }
 function record(type){
- const q=type==='Corte'?Number(val('q')):0,c=type==='Corte'?Math.round(q*db.price):Math.round(Number(val('amount'))*100),note=type==='Corte'?'':val('note')
- if(!Number.isSafeInteger(c)||c<=0||!Number.isInteger(q*4)||(!q&&!note))return alert('Verifica la cantidad y el motivo. Usa cuartos de lata.')
+ if(!(boss()?['Pago','Descuento'].includes(type):db.id!=='subjefe'&&type==='Adelanto'))return
+ const c=Math.round(Number(val('amount'))*100),note=val('note')
+ if(!Number.isSafeInteger(c)||c<=0||!note)return alert('Verifica el importe y el motivo.')
  const u=boss()?db.users[selected]:me
- if(type!=='Corte'&&!confirm(type+' · '+u.name+' · '+cash(c)+' ¿Confirmar?'))return
- const r={op:'record',id:db.id,key:key(),type,q,c,note,date:day(),price:db.price,target:u.id}
+ if(!u||!confirm(type+' · '+u.name+' · '+cash(c)+' ¿Confirmar?'))return
+ const r={op:'record',id:db.id,key:key(),type,c,note,target:u.id}
  if(boss())return send(r)
  session.queue.push(r);save();render();flush()
 }
@@ -328,10 +331,11 @@ function decide(i,accept){
  let e=db.events[i],reply=prompt((accept&&e.status==='Aprobado'?'Confirmar entrega de dinero':accept?'Aprobar':'Rechazar')+' · '+cash(e.c)+' · Observación opcional','')
  if(reply!==null)send({op:'decide',accept,expected:e.status,ref:e.key,reply})
 }
+// Las solicitudes de corte locales de versiones anteriores quedan visibles, sin reenvío.
 const queued=()=>session.queue.filter(x=>x.id===db.id&&(!x.origin||x.origin===Phone.address()))
 function flush(manual=false){
  if(session.paused||pending||!db||db.temp)return
- const r=queued().find(x=>!x.error)
+ const r=queued().find(x=>!x.error&&x.type==='Adelanto'&&x.op==='record')
  if(r)return send(r,()=>{session.queue=session.queue.filter(x=>x.key!==r.key);save();render();flush()},true)
  if(manual)send({op:'sync',refreshSheet:boss()})
 }
@@ -397,6 +401,7 @@ function oreado(ref){
  send({op:'oreado',ref,qq})
 }
 function dailyForm(date=day()){
+ if(!boss())return
  if(db.calendar&&db.calendar.starts.includes(period(date,1)))return quick(date)
  screen='daily'
  const team=periodWorkers(fortnightStart(date))
@@ -417,6 +422,7 @@ function previewDay(){
  $('preview').textContent=a.some(e=>!Number.isInteger(e.q*4)||e.q<=0||e.q>1000)?'Usa cantidades positivas en cuartos':a.length+' personas · '+qty(sum(a,e=>e.q))+' latas · '+cash(sum(a,e=>Math.round(e.q*db.price)))
 }
 function submitDay(){
+ if(!boss())return
  const list=entries(),date=val('workdate')
  if(!list.length||list.some(e=>!Number.isInteger(e.q*4)||e.q<=0||e.q>1000))return alert('Revisa las cantidades')
  send({op:'daily',date,list,price:db.price})
@@ -498,6 +504,7 @@ function weekly(){
  '<div class=hero><small>TOTAL BRUTO · '+(gap?'SEMANA ENTRE PERÍODOS':'DOS SEMANAS')+'</small><strong>'+cash(combined(totals).c)+'</strong>'+qty(combined(totals).q)+' latas</div>'+listEditor(start)+'<aside>Antes de adelantos y descuentos. Toca un nombre para ver el detalle diario.'+(boss()?' Toca una cantidad editable para corregirla.':'')+'</aside>'+list)
 }
 function editCell(index,i,j=0){
+ if(!boss())return
  const start=shiftDate(weekStart,7*j),k=weekMode==='date'?(db.calendar?.starts.indexOf(start)??-1):4+j
  const u=db.users[index],dated=k<0||!u.days,date=shiftDate(start,i),col=(k===4?1:7)+i
  const before=dayCell(u,i,k,start),e=rows(u.id).find(x=>x.date===date&&x.type==='Corte'&&x.status==='Confirmado')
@@ -520,14 +527,15 @@ function searchDeputy(value){
 }
 function render(){
  screen='main'
+ for(const x of queued())if(x.type==='Corte')x.error='Corte antiguo sin reenviar · '+x.date+' · '+qty(Number(x.q))+' latas. Verifica con el jefe antes de descartarlo.'
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
  const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
- show('<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ show((boss()&&!db.supervised193?'<article role="alert"><b>Actualiza Finca.gs a 1.9.3</b><p>Hasta actualizar la nube, las versiones antiguas podrían enviar cortes. Después, pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
  if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
- if(queued().some(x=>!x.error))flush()
+ if(queued().some(x=>!x.error&&x.type==='Adelanto'))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
 }
 setInterval(auto,30000);addEventListener('online',auto);document.addEventListener('visibilitychange',auto)
