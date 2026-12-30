@@ -34,7 +34,7 @@ function addMember170(d,start,id){
 }
 function state(){
  const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
- const d={manual:[],teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
+ const d={retired:{},manual:[],teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
  for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
   const x=JSON.parse(json)
   d.keys.add(key)
@@ -45,9 +45,21 @@ function state(){
    const prior=date130(start,-7)
    if(!d.manual.includes(prior)&&!(d.events.some(e=>e.type==='Corte'&&e.date>=prior&&e.date<start)))delete d.teams[prior]
   }
-  for(const u of x.users||[])for(const start of u.periods||[])if(!d.manual.length||d.manual.includes(start))addMember170(d,start,u.id)
+  if(x.list181){
+   const {start,active,retired}=x.list181
+   d.teams[start]=active
+   d.retired[start]=retired
+  }
+  for(const u of x.users||[])for(const start of u.periods||[]){
+   if(d.manual.length&&!d.manual.includes(start))continue
+   if(d.retired[start]&&d.users.some(v=>v.id===u.id))continue
+   addMember170(d,start,u.id)
+  }
   if(d.calendar)for(const e of [...(x.events||[]),x.event]){
-   if(e&&e.type==='Corte'&&e.status==='Confirmado')addMember170(d,selected171(d,e.date),e.id)
+   if(e&&e.type==='Corte'&&e.status==='Confirmado'){
+    const start=selected171(d,e.date)
+    if(!d.retired[start]?.includes(e.id))addMember170(d,start,e.id)
+   }
   }
   for(const u of x.users||[]){const old=d.users.find(v=>v.id===u.id);if(old)Object.assign(old,u);else d.users.push(u)}
   if(x.deputy)d.deputy=x.deputy
@@ -97,7 +109,7 @@ function change(d,a,r,fromSheet=false){
  if(d.calendar&&validDate(r.date)&&(r.op==='record'&&r.type==='Corte'||r.op==='correct'&&!Number.isInteger(r.col)||r.op==='daily')){
   if(d.manual&&r.date>=date130(d.calendar.starts[4],14))check(active171(d,r.date),'El jefe debe iniciar esa quincena en Ajustes')
   const targets=r.op==='daily'?r.list.map(t=>find(t.id)):[find(r.op==='record'?a:r.target)]
-  for(const u of targets)if(r.date>=date130(d.calendar.starts[4],14))check(u&&(d.teams?.[selected171(d,r.date)]?.includes(u.id)||u.periods?.includes(selected171(d,r.date))),'Agrega al trabajador a esta quincena primero.')
+  for(const u of targets)if(r.date>=date130(d.calendar.starts[4],14))check(u&&(d.teams?.[selected171(d,r.date)]?.includes(u.id)||(!d.manual&&u.periods?.includes(selected171(d,r.date)))),'Agrega al trabajador a esta quincena primero.')
  }
  if(r.op==='password'){const u=find(a),hash=proof(r.pass);check(hash!==u.hash,'Elige otra contraseña');return {users:[{...u,hash,temp:false,rev:uuid()}]}}
  if(r.op==='record'){
@@ -137,12 +149,14 @@ function change(d,a,r,fromSheet=false){
   }
   return {users,events,replaceKeys}
  }
+ if(r.op==='list181')return editList181(d,r)
  if(r.op==='period171')return open171(d,r)
  if(r.op==='join'){
   const u=find(r.target)
   check(u&&u.id!=='jefe'&&!u.hidden&&d.calendar)
   const start=selected171(d,now)
-  return {users:[{id:u.id,off:u.hash?false:u.off,rev:u.off?uuid():u.rev,periods:[...new Set([...(u.periods||[]),start])]}]}
+  const list181=d.retired?.[start]?{start,active:[...new Set([...d.teams[start],u.id])],retired:d.retired[start].filter(id=>id!==u.id)}:undefined
+  return {list181,users:[{id:u.id,off:u.hash?false:u.off,rev:u.off?uuid():u.rev,periods:[...new Set([...(u.periods||[]),start])]}]}
  }
  if(r.op==='replace'){
   check(Array.isArray(r.rows)&&r.rows.length===43&&r.confirm===true,'Selecciona Cosecha130.json')
@@ -264,7 +278,7 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
  const sub=a==='subjefe'
@@ -299,7 +313,7 @@ function api(r){
   if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
- if(x&&(r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||x.event?.type==='Corte'&&x.event.status==='Confirmado')){
+ if(x&&(r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||x.event?.type==='Corte'&&x.event.status==='Confirmado')){
   try{
    check(d.calendar,'Configura Fechas de cosecha')
    run150()
@@ -319,6 +333,8 @@ function api(r){
  const out={manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
+ if(admin)out.retired=v.retired
+ if(!admin&&!sub)for(const [s,ids] of Object.entries(v.retired))if(ids.includes(a))out.teams[s]=[a]
  if(sub){
   const users=[{id:a,name:'Subjefe'},...ordered130(v).filter(z=>z.id!=='jefe').map(({id,name,position,periods,days,hash,temp,off})=>({id,name,position,periods,days,canIssue:!hash||!!temp&&!off}))]
   const events=v.events.filter(e=>e.type==='Corte'&&e.status==='Confirmado').map(({id,date,type,status,q})=>({id,date,type,status,q}))
@@ -644,7 +660,9 @@ function deputyChange(d,r){
 // El orden de la quincena pertenece al registro, no a las filas de Hoja1.
 function syncTeam170(ss,sh,original,d,start){
  const p=props(),id=sh.getSheetId(),key='members'+id
- const team=(d.teams[start]||[]).map(uid=>d.users.find(u=>u.id===uid&&!u.hidden))
+ const order=[...(d.teams[start]||[]),...(d.retired?.[start]||[])]
+ if(d.retired?.[start])align181(ss,sh,d,start,order)
+ const team=order.map(uid=>d.users.find(u=>u.id===uid&&!u.hidden))
  check(team.every(Boolean),'Revisa las fichas de '+start)
  const saved=p.getProperty(key),grid=JSON.parse(p.getProperty('grid'+id)||'null')
  check(grid&&grid.length===43,'Falta referencia de '+start)
@@ -725,4 +743,93 @@ function open171(d,r){
  p.setProperty('period'+id,start)
  p.deleteProperty('error151')
  return {period171:{start,ids}}
+}
+
+function editList181(d,r){
+ const {start,target,step}=r
+ check(d.manual.includes(start)&&[-1,0,1].includes(step),'Selecciona una quincena vinculada')
+ const end=date130(start,13)
+ check(!d.closes.some(c=>c.start<=end&&c.end>=start),'Planilla cerrada')
+ const active=d.teams[start].slice(),retired=(d.retired[start]||[]).slice()
+ const i=active.indexOf(target)
+ check(i>=0&&r.order===active.join(','),'Cambió la lista. Sincroniza y revisa.')
+ if(step){
+  check(i+step>=0&&i+step<active.length)
+  active.splice(i,1);active.splice(i+step,0,target)
+ }else{
+  const entries=d.events.filter(e=>e.id===target&&e.date>=start&&e.date<=end&&e.status!=='Rechazado')
+  check(!entries.some(e=>e.status==='Pendiente'||e.status==='Aprobado'),'Resuelve primero las solicitudes pendientes')
+  const count=entries.reduce((n,e)=>n+(e.type==='Corte'&&e.status==='Confirmado'?e.q:0),0)
+  check(r.count===count,'Cambió el recuento. Sincroniza antes de quitar.')
+  active.splice(i,1)
+  if(count||entries.some(e=>e.c&&e.status==='Confirmado'))retired.push(target)
+ }
+ const source=props().getProperty('source130')
+ if(source){
+  const ss=SpreadsheetApp.openById(source),sh=ss.getSheetByName('Quincena '+start)
+  check(sh&&props().getProperty('period'+sh.getSheetId())===start,'Comprueba la pestaña vinculada')
+  align181(ss,sh,d,start,active.concat(retired),true)
+ }
+ return {list181:{start,active,retired,target,step}}
+}
+
+// Reordenar solo si la hoja todavía coincide con la última sincronización.
+function align181(ss,sh,d,start,order,validateOnly=false){
+ const p=props(),key='members'+sh.getSheetId(),main=JSON.parse(p.getProperty(key)||'null')
+ check(main,'Falta vincular la quincena')
+ const extra=ss.getSheetByName('Altas '+start)
+ const n=extra?extra.getLastRow()-7:0
+ const ids=main.concat(n?extra.getRange(8,1,n,1).getValues().flat():[])
+ if(ids.every((id,i)=>id===order[i]))return
+ const blocks=[],records=new Map()
+ for(const [sheet,offset,size] of [[sh,0,43],[extra,43,n]]){
+  if(!size)continue
+  const k='grid'+sheet.getSheetId(),grid=JSON.parse(p.getProperty(k)||'null')
+  check(grid?.length===size,'Revisa la vinculación de '+sheet.getName())
+  const width=offset?21:27,range=sheet.getRange(8,1,size,width)
+  const values=range.getValues(),formulas=range.getFormulas()
+  blocks.push({sheet,offset,size,k,grid,values,formulas,range})
+  for(let i=0;i<size;i++){
+   const id=ids[offset+i],row=values[i],user=d.users.find(u=>u.id===id)
+   const msg='Sincroniza y revisa '+sheet.getName()+' fila '+(8+i)
+   check(String(row[2]).trim()===(user?.name||'')&&(!offset||row[0]===id),msg)
+   grid[i].forEach((q,j)=>{
+    const col=5+j+(j>=6?1:0)
+    check(!formulas[i][col]&&(row[col]||0)===q,msg)
+   })
+   if(!id){
+    check(![4,18,23,26].some(j=>row[j]||formulas[i][j]),msg)
+    continue
+   }
+   check(!records.has(id),msg)
+   const dest=order.indexOf(id)
+   if(dest<0)check(!grid[i].some(Boolean),msg)
+   if(!offset&&(dest<0||dest>=43))check(![4,18,23,26].some(j=>row[j]||formulas[i][j]),msg)
+   records.set(id,{row,grid:grid[i],offset})
+  }
+ }
+ const movable=[2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,21,23,26]
+ const batches=blocks.map(({sheet,offset,size,k,values,formulas,grid})=>{
+  const next=values.map((old,i)=>{
+   const id=order[offset+i],record=records.get(id)
+   const row=old.map((v,j)=>formulas[i][j]||v)
+   grid[i]=record?.grid||Array(12).fill(0)
+   if(offset&&!id)return row.map(()=>'')
+   if(offset)row[0]=id
+   for(const j of movable){
+    if(j>=row.length)continue
+    check(!formulas[i][j],'Revisa las fórmulas de entrada en '+sheet.getName())
+    row[j]=record?.row[j]??(j===21?d.cfg.price/100:j===3&&id?1:'')
+   }
+   if(id&&!record)row[2]=d.users.find(u=>u.id===id).name
+   return row.map((v,j)=>!formulas[i][j]&&typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:v)
+  })
+  return {next,k,grid:offset?grid.slice(0,Math.max(0,order.length-43)):grid}
+ })
+ if(validateOnly)return
+ blocks.forEach(({range,values})=>check(JSON.stringify(range.getValues())===JSON.stringify(values),'Cambio simultáneo en la hoja'))
+ blocks.forEach(({range},i)=>range.setValues(batches[i].next))
+ SpreadsheetApp.flush()
+ for(const b of batches)p.setProperty(b.k,JSON.stringify(b.grid))
+ p.setProperty(key,JSON.stringify(order.slice(0,43)))
 }

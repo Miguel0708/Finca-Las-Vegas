@@ -1,0 +1,18 @@
+name: Adjuntar APK Android
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: v1.8.1
+          persist-credentials: false
+      - run: |
+          echo 'edb7ecf6b440cadf902a8e6dae659d4fe39a38ad8bf08bd818554e0460f50b3f  descargas/FincaLasVegas-1.8.1.apk' | sha256sum -c -
+          gh release upload v1.8.1 descargas/FincaLasVegas-1.8.1.apk
+        env:
+          GH_TOKEN: ${{ github.token }}

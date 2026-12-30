@@ -1,4 +1,4 @@
-# Finca Las Vegas 1.7.1 · Quincenas manuales
+# Finca Las Vegas 1.8.1 · Quincenas manuales
 
 ## Inicio manual · 1.7.1
 
@@ -105,3 +105,13 @@ Haz un ensayo en una hoja y despliegue de prueba separados si quieres evitar mov
 Con tarifa C$85, registra 3.25 latas con una cuenta de prueba. El jefe debe ver el corte y aprobarlo. Comprueba C$276.25. Solicita C$100 con motivo. Al aprobar debe seguir figurando C$276.25. Tras confirmar entrega deben quedar C$176.25. Verifica el historial en ambos dispositivos, que otra cuenta no vea esos datos, la cola sin señal, el comprobante y la copia de Drive. No cierres fechas reales durante el ensayo.
 
 La versión usa una firma de prueba y un registro en Sheets que se lee completo al consultar. El rendimiento dependerá de la cuota de Apps Script y del volumen acumulado. Prueba primero con pocas cuentas. Si aparecen demoras o errores, revisa Ejecuciones en Apps Script y actualiza el resumen antes de repetir una operación de dinero.
+
+## Organizar una quincena · Android 1.8.1
+
+Guarda una copia de la base y de 26-27. Actualiza Finca.gs en la implementación existente y conserva la URL. Instala la APK sobre la anterior. Inicia sesión como jefe y pulsa Sincronizar ahora.
+
+En Quincena selecciona un período vinculado y abre Organizar quincena. También puedes organizar el período actual desde Equipo. Subir y Bajar cambian la posición del trabajador en el recuento y en Sheets. Espera la confirmación de sincronización antes de editar las filas en Sheets.
+
+Quitar retira a la persona del recuento de esa quincena. Conserva su cuenta y su historial. Si ya tiene latas o movimientos confirmados, aparece en Retirados con movimientos y conserva su fila al final de la lista y sus importes en los totales. Para volver a incorporarla en la quincena vigente, búscala en Equipo y pulsa Agregar a esta quincena. No se puede retirar a alguien con solicitudes pendientes ni modificar una planilla cerrada. Las hojas históricas importadas conservan su orden.
+
+Si aparece un conflicto, revisa la fila indicada y sincroniza antes de continuar. No cambies manualmente el orden en Sheets. Los cambios en la lista afectan solo a la quincena seleccionada.

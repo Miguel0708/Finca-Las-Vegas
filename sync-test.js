@@ -137,3 +137,31 @@ assert.equal(ctx.selected171(d171,'2027-01-05'),monday)
 assert.equal(ctx.active171(d171,'2027-01-11'),undefined)
 assert.throws(()=>ctx.change(d171,'jefe',{...req,start:'2027-01-04'}))
 console.log('OK vínculo, conflictos, permisos, cambio de año y fin sin apertura automática')
+const data181=Array.from({length:43},()=>Array(27).fill(''))
+data181[0][2]='N0';data181[1][2]='N1'
+data181[0][5]=3.5;data181[0][23]=45;data181[0][21]=85;data181[1][21]=90
+const ref181=Array.from({length:43},()=>Array(12).fill(0))
+ref181[0][0]=3.5
+props.members181=JSON.stringify(['cafe0','cafe1'])
+props.grid181=JSON.stringify(ref181)
+const sheet181={getSheetId:()=>181,getName:()=>monday,getRange:()=>({
+ getValues:()=>data181.map(r=>r.slice()),getFormulas:()=>data181.map((r,i)=>r.map((v,j)=>j===11?'=SUM(E'+(8+i)+':K'+(8+i)+')':'')),
+ setValues:rows=>data181.splice(0,43,...rows)
+})}
+const align=ids=>ctx.align181({getSheetByName:()=>null},sheet181,d,monday,ids)
+data181[0][5]=7
+assert.throws(()=>align(['cafe1','cafe0']))
+data181[0][5]=3.5
+align(['cafe1','cafe0'])
+assert.equal(data181[1][5],3.5)
+assert.equal(data181[1][23],45)
+assert.equal(data181[0][21],90)
+assert.equal(data181[0][11],'=SUM(E8:K8)')
+assert.equal(JSON.parse(props.grid181)[1][0],3.5)
+align(['cafe0'])
+assert.equal(data181[0][23],45)
+assert.equal(data181[1][2],'')
+assert.throws(()=>align([]))
+assert.throws(()=>ctx.change(d171,'cafe001',{op:'list181',start:monday,step:0}))
+assert.throws(()=>ctx.deputyChange(d171,{op:'list181',start:monday,step:0}))
+console.log('OK orden, retiros, fórmulas, adelantos, permisos y conflictos')

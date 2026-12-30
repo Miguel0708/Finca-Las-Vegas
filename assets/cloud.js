@@ -81,9 +81,25 @@ function addControl(u,start){
  const n=db.teams[start]?.indexOf(u.id)??-1
  return n>=0?'<p><b>En esta quincena · Nº '+(n+1)+'</b></p>':btn('Agregar a esta quincena',"send({op:'join',target:'"+u.id+"'})",true)
 }
+function editList(start,i,step){
+ const ids=db.teams[start],target=ids[i],u=db.users.find(z=>z.id===target)
+ const count=sum(rows(target).filter(e=>e.type==='Corte'&&e.status==='Confirmado'&&e.date>=start&&e.date<=shiftDate(start,13)),e=>e.q)
+ if(!step&&!confirm('¿Quitar a '+u.name+' de la quincena del '+start+'?'+(count?' Tiene '+qty(count)+' latas. Se conservarán en el total y en la planilla.':'')+' Su ficha y su clave se conservan.'))return
+ const y=scrollY
+ send({op:'list181',target,start,order:ids.join(','),step,count},()=>{render();scrollTo(0,y)})
+}
+function listEditor(start){
+ if(!boss()||!db.manual?.includes(start))return ''
+ if(!db.retired)return '<aside>Actualiza Finca.gs a 1.8.1 para organizar la lista.</aside>'
+ const team=periodWorkers(start)
+ return '<details class=picker14 data-worker="manage"><summary>Organizar quincena · '+team.length+'</summary><aside>Las flechas cambian el orden en la app y en 26-27.</aside>'+team.map((u,i)=>{
+  const action=step=>"editList('"+start+"',"+i+","+step+")"
+  return '<div class=entry><b>'+(i+1)+'. '+esc(u.name)+'</b><nav>'+(i?btn('↑ Subir',action(-1),true):'')+(i+1<team.length?btn('↓ Bajar',action(1),true):'')+btn('Quitar',action(0))+'</nav></div>'
+ }).join('')+'</details>'
+}
 function team(){
  const start=fortnightStart(day()),current=periodWorkers(start)
- const summary=manualTeam(start)?card('<h2>Quincena · '+start+'</h2>'+(db.teams?'<b>'+current.length+' registrados</b><ol>'+current.map(u=>'<li>'+esc(u.name)+'</li>').join('')+'</ol>':'Actualiza Finca.gs a 1.7.0 y sincroniza.')):''
+ const summary=manualTeam(start)?card('<h2>Quincena · '+start+'</h2>'+(db.teams?'<b>'+current.length+' registrados</b>'+listEditor(start):'Actualiza Finca.gs a 1.7.0 y sincroniza.')):''
  return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card('<h2>Registro de trabajadores</h2><aside>Busca y agrega en el orden de la jornada. Cada quincena empieza con una lista vacía.</aside><label>Buscar o agregar por nombre<input id=name oninput="registry()" placeholder="Nombre y apellido"></label><div id=matches></div>'+(db.imported?'':btn('Importar Cosecha130.json','Phone.choose()',true)))+summary+card('<h2>Registro permanente · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+addControl(u,start)+(u.off?'Inactivo':'Activo')+historyBox(u)+btn('Generar clave y activar','issue('+db.users.indexOf(u)+')')+btn('Editar nombre','edit('+db.users.indexOf(u)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+db.users.indexOf(u)+')',true):'')+'</details>').join(''))
 }
 function historyBox(u){if(!u.history)return '';let [a,b,c]=u.history;return '<p><b>Historial · '+qty(a+b+c)+' latas</b></p>Octubre · '+a+' × C$ 130<br>Noviembre · '+b+' × C$ 100<br>Hoja1 · '+c+' × C$ 85<aside>Pagos sin verificar. Excluido del saldo.</aside>'}
@@ -197,7 +213,7 @@ function receive(raw){
  const expanded=[...document.querySelectorAll('.picker14[open]')].map(el=>el.dataset.worker)
  const y=scrollY
  if(done)done(v);else render()
- if(r.op==='sync'&&screen==='main'){
+ if((r.op==='sync'||r.op==='list181')&&screen==='main'){
   for(const el of document.querySelectorAll('.picker14'))if(expanded.includes(el.dataset.worker))el.open=true
   scrollTo(0,y)
  }
@@ -205,7 +221,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.7.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.8.1 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
@@ -450,7 +466,7 @@ function weekly(){
  const label=j=>dated?short(dates[j])+' – '+short(shiftDate(dates[j],5)):'Semana '+(j+1)
  const line=t=>qty(t.q)+' latas · '+cash(t.c)
  const combined=pair=>({q:sum(pair,x=>x.q),c:sum(pair,x=>x.c)})
- function person(u){
+ function person(u,archived=false){
   const pair=weeks.map(({date,k},j)=>{
    const rate=u&&k>=4&&!u.days?null:[13000,13000,10000,10000,8500,8500][k]
    const events=u&&!rate?rows(u.id).filter(e=>e.type==='Corte'&&e.status==='Confirmado'&&e.date>=date&&e.date<=shiftDate(date,5)):[]
@@ -461,7 +477,7 @@ function weekly(){
     q+=value
     if(dated&&value&&when>day())future=true
     const heading=letter+' '+(dated?when.slice(8):columns[col])
-    const editable=u&&boss()&&(k>=4&&u.days||(k<0||k>=4)&&when<=day())
+    const editable=!archived&&u&&boss()&&(k>=4&&u.days||(k<0||k>=4)&&when<=day())
     return '<div><small>'+heading+'</small>'+(editable?btn(qty(value),'editCell('+db.users.indexOf(u)+','+i+','+j+')',true):qty(value))+'</div>'
    }).join('')
    const c=rate?q*rate:sum(events,e=>e.c)
@@ -471,12 +487,13 @@ function weekly(){
   if(!u&&!combined(pair).q)return ''
   return '<details class=picker14 data-worker="'+(u?u.id:'other')+'"><summary>'+ (u?esc(u.name):'Otros · histórico')+'<small>'+line(combined(pair))+'</small></summary>'+pair.map((t,j)=>'<p>'+label(j)+'<br><b>'+line(t)+'</b></p><div class=days14>'+t.cells+'</div>').join('')+'</details>'
  }
- const list=team.map(person).join('')+(boss()?person(null):'')+(!team.length?'<p>'+(db.teams?'Sin trabajadores registrados para esta quincena.':'Actualiza Finca.gs a 1.7.0 y sincroniza.')+'</p>':'')
+ const removed=boss()?(db.retired?.[start]||[]).map(id=>db.users.find(u=>u.id===id)).filter(Boolean):[]
+ const list=team.map(u=>person(u)).join('')+(boss()?person(null):'')+(removed.length?'<h2>Retirados con movimientos</h2><aside>Sus cortes siguen en los totales. Para volver a contar, agrégalos desde Equipo.</aside>'+removed.map(u=>person(u,true)).join(''):'')+(!team.length?'<p>'+(db.teams?'Sin trabajadores registrados para esta quincena.':'Actualiza Finca.gs a 1.7.0 y sincroniza.')+'</p>':'')
  const links=db.calendar?'<label>Quincenas del Excel<select onchange="if(this.value)chooseWeek(\'date\',this.value)"><option value="">Elegir período</option>'+db.calendar.starts.filter((_,i)=>i%2===0).concat(db.manual||[]).map(s=>'<option value="'+s+'" '+(s===start?'selected':'')+'>'+s+' al '+shiftDate(s,12)+'</option>').join('')+'</select></label>':'<nav>'+btn('Por fecha',"chooseWeek(\'date\')",!dated)+btn('Hoja1',"chooseWeek(\'one\')",dated)+'</nav><aside>Configura los lunes de Hoja1 en Fechas de cosecha para consultar el Excel por fecha.</aside>'
  return card('<h2>Quincena de corte</h2>'+(boss()?btn('Recuento rápido','quick()')+btn('Registro de trabajadores','tab=2;render()',true):'')+links+(dated?'<label>Fecha de la quincena<input type=date value="'+start+'" onchange="chooseWeek(\'date\',this.value)"></label><nav>'+btn('Anterior',"chooseWeek(\'date\',shiftDate(weekStart,-7))",true)+btn('Hoy',"chooseWeek(\'date\',day())",true)+btn('Siguiente',"chooseWeek(\'date\',shiftDate(weekStart,"+(dates.length*7)+"))",true)+'</nav>':'')+
  (future?'<p role=alert>Hay latas en fechas futuras. Revisa el calendario antes de pagar.</p>':'')+
  totals.map((t,j)=>'<p class=sub14>'+label(j)+'<br><b>'+line(t)+'</b></p>').join('')+
- '<div class=hero><small>TOTAL BRUTO · '+(gap?'SEMANA ENTRE PERÍODOS':'DOS SEMANAS')+'</small><strong>'+cash(combined(totals).c)+'</strong>'+qty(combined(totals).q)+' latas</div><aside>Antes de adelantos y descuentos. Toca un nombre para ver el detalle diario.'+(boss()?' Toca una cantidad editable para corregirla.':'')+'</aside>'+list)
+ '<div class=hero><small>TOTAL BRUTO · '+(gap?'SEMANA ENTRE PERÍODOS':'DOS SEMANAS')+'</small><strong>'+cash(combined(totals).c)+'</strong>'+qty(combined(totals).q)+' latas</div>'+listEditor(start)+'<aside>Antes de adelantos y descuentos. Toca un nombre para ver el detalle diario.'+(boss()?' Toca una cantidad editable para corregirla.':'')+'</aside>'+list)
 }
 function editCell(index,i,j=0){
  const start=shiftDate(weekStart,7*j),k=weekMode==='date'?(db.calendar?.starts.indexOf(start)??-1):4+j
