@@ -17,6 +17,7 @@ public class Main extends Activity{
  w.setWebViewClient(new WebViewClient(){public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){return true;}});
  w.setWebChromeClient(new WebChromeClient());w.addJavascriptInterface(this,"Phone");w.loadUrl("file:///android_asset/index.html");
  }
+ @JavascriptInterface public void updates(){runOnUiThread(new Runnable(){public void run(){try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest")));}catch(Exception e){android.widget.Toast.makeText(Main.this,"Abre GitHub en tu navegador",1).show();}}});}
  @JavascriptInterface public String read(){return getPreferences(0).getString("data","null");}
  @JavascriptInterface public boolean save(String data){return getPreferences(0).edit().putString("data",data).commit();}
  @JavascriptInterface public String hash(String password,String salt)throws Exception{

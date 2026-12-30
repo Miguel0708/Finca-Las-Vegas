@@ -225,7 +225,7 @@ function login(setup=false){
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
- return card('<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
+ return card(btn('Buscar actualizaciones en GitHub','Phone.updates()',true)+'<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
   (db?'<aside>Última conexión · '+esc(session.last)+'</aside>':'')+
   (paused?'<p>Los envíos y avisos están detenidos.</p>':'')+
   btn(paused?'Reanudar nube':'Pausar nube','pauseCloud()',!paused)+

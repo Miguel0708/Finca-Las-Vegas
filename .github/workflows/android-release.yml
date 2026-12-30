@@ -1,18 +1,28 @@
-name: Adjuntar APK Android
+name: Windows y Android
 on: workflow_dispatch
 permissions:
   contents: write
 jobs:
   publicar:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: v1.8.0
           persist-credentials: false
-      - run: |
-          echo '7ef0b3f5aae39db2fa814166fa8c3281e4084d9b933499e71328cd2a8eb3ef2a  descargas/FincaLasVegas-1.8.0.apk' | sha256sum -c -
-          gh release upload v1.8.0 descargas/FincaLasVegas-1.8.0.apk
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Compilar y verificar
+        run: |
+          dotnet publish windows/Finca.csproj -c Release -r win-x64 --self-contained true -o dist
+          if ($LASTEXITCODE) { throw 'publish' }
+          $test = Start-Process dist/Finca.exe -ArgumentList '--test' -Wait -PassThru
+          if ($test.ExitCode) { throw 'test' }
+          Move-Item dist/Finca.exe dist/FincaLasVegas-1.8.0.exe
+          if ((Get-FileHash descargas/FincaLasVegas-1.8.0.apk).Hash -ne '0f10a47d4e6543de256779df1c95df381a58acf1f0cb8398a68596c7dc83edc5') { throw 'APK' }
+      - name: Adjuntar al lanzamiento existente
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.8.0 dist/FincaLasVegas-1.8.0.exe descargas/FincaLasVegas-1.8.0.apk --clobber
