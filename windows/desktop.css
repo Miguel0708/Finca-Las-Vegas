@@ -15,12 +15,23 @@ input,select{padding:10px;max-width:560px;display:block}
 .access input{max-width:none}
 label{margin:8px 0}
 summary{cursor:pointer;font-weight:600;padding:12px 0}
-body:has(.dock){padding-left:206px}
-#root nav.dock{position:fixed;inset:0 auto 0 0;transform:none;width:206px;display:flex;flex-flow:column nowrap;gap:7px;padding:25px 12px;overflow:auto;background:#103e30}
-.dock:before{content:"FINCA LAS VEGAS";font:bold 15px Georgia;color:#ffdcaa;letter-spacing:1px;padding:12px 8px 30px}
-#root nav.dock button{flex:none;text-align:left;padding:11px 15px;font-size:15px}
+body:has(.dock){padding-left:236px}
+#root nav.dock{position:fixed;inset:0 auto 0 0;transform:none;width:236px;display:flex;flex-flow:column nowrap;gap:5px;padding:14px 16px 18px;overflow-y:auto;background:linear-gradient(160deg,#123f32,#092e26);box-shadow:2px 0 12px #102e231a}
+#root nav.dock small{color:#afc9bb;letter-spacing:1.6px;text-transform:uppercase;font-size:11px;font-weight:650;margin:14px 9px 5px}
+#root nav.dock small:not(:first-child){border-top:1px solid #ffffff20;padding-top:18px}
+#root nav.dock button{display:flex;align-items:center;gap:13px;flex:none;text-align:left;padding:11px 14px;font:600 15px/1.3 "Segoe UI",sans-serif;border-radius:10px;color:#f6f6ec;box-shadow:none;transition:background-color .16s,transform .16s,box-shadow .16s;filter:none}
+#root nav.dock svg{width:20px;height:20px}
 #root nav.dock button.alt{background:transparent}
-#root nav.dock button.alt:hover{background:#29614f}
+#root nav.dock button.alt:hover{background:#265847}
+#root nav.dock button[aria-current]{background:#8a2040}
+#root nav.dock button[aria-current]::after{content:"";margin-left:auto;width:7px;height:7px;border-radius:50%;background:currentColor}
+#root nav.dock button.sign-out{margin-top:auto;color:#d2e5db}
+#root nav.dock button.fortnight{margin:4px 0;min-height:53px;font-size:17px;font-weight:700;background:#edbc7a;color:#302011;box-shadow:0 3px 8px #03190f40}
+#root nav.dock button.fortnight svg{width:23px;height:23px}
+#root nav.dock button.fortnight[aria-current]{background:#ffda9e;box-shadow:inset 4px 0 #b44a39}
+#root nav.dock button.fortnight:is(:hover,:focus-visible){background:#ffe1ac;color:#5b1722;transform:translateY(-2px) scale(1.045);box-shadow:0 7px 16px #020f0b80,0 0 0 2px #ffcf864d}
+@media(prefers-reduced-motion:reduce){#root nav.dock button{transition:none}#root nav.dock button.fortnight:is(:hover,:focus-visible){transform:none}}
+@media(max-height:690px){#root nav.dock{gap:3px;padding:8px 16px}#root nav.dock small{margin:6px 9px 3px}#root nav.dock small:not(:first-child){padding-top:9px}#root nav.dock button{min-height:39px;padding-block:8px}}
 table{border-collapse:collapse;font-size:14px}
 th,td{padding:10px 7px}
 tr:hover td{background:#f2f6ed}

@@ -9,13 +9,13 @@ def shell(*args):
 
 pkg = 'ni.lasvegas.cosecha'
 assert shell('getprop', 'ro.kernel.qemu').strip() == '1'
-assert 'versionName=1.9.2' in shell('dumpsys', 'package', pkg)
+assert 'versionName=1.9.3' in shell('dumpsys', 'package', pkg)
 accepted = False
 for _ in range(24):
     time.sleep(2)
-    if 'versionName=1.9.3' in shell('dumpsys', 'package', pkg):
+    if 'versionName=1.9.4' in shell('dumpsys', 'package', pkg):
         assert accepted
-        print('Android actualizado desde la 1.9.2 a la 1.9.3')
+        print('Android actualizado desde la 1.9.3 a la 1.9.4')
         break
     if 'dumped' not in shell('uiautomator', 'dump', '/sdcard/check.xml'):
         continue

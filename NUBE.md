@@ -1,3 +1,16 @@
+## 1.9.4 · Recargas y adelantos por trabajador
+
+1. Guarda una copia de seguridad de 26-27. En la **base privada**, abre Extensiones → Apps Script, reemplaza el código anterior por [Finca.gs](Finca.gs) y guarda.
+2. En Implementar → Gestionar implementaciones selecciona la aplicación web actual. Pulsa Editar (lápiz) → Nueva versión → Implementar. Conserva la URL /exec y los activadores. No repitas la importación.
+3. Actualiza Android y Windows. Como jefe, pulsa **Sincronizar ahora** y revisa la quincena vinculada. En 26-27 deja **Adelantos** en X7. Los importes empiezan en X8, en la misma fila del nombre de la columna C.
+4. Si aparece un aviso sobre una celda X, compara su contenido con las entregas del trabajador en la base privada. La nube conserva las fórmulas y los montos manuales que no reconoce. Escribir un importe a mano en X no registra una entrega en la app.
+
+En **Adelantos**, el trabajador elige **Recarga** (teléfono de Nicaragua de ocho dígitos y precio en C$) u **Otro motivo** (motivo y monto). Puede solicitar hasta cuatro recargas por quincena según la fecha de solicitud. Las pendientes, aprobadas y entregadas ocupan cupo. Las rechazadas lo liberan. Otros adelantos tienen el límite configurado por el jefe. Con límite cero se desactivan ambos tipos. El mínimo y el máximo se aplican a ambos.
+
+El jefe revisa y aprueba la solicitud. Realiza la recarga por su cuenta o entrega el dinero y solo entonces confirma la operación en la app. Al confirmar, el importe se descuenta del saldo y se refleja en X en la quincena de entrega. La app no envía saldo a la operadora. El detalle de cada operación se conserva en Adelantos de la base privada. Protege el acceso a esa base porque contiene los teléfonos.
+
+Dos entregas de C$ 25.50 y C$ 75.00 a la misma persona dejan C$ 100.50 en su fila. Sincronizar de nuevo conserva ese total. Los adelantos de otra persona se registran por separado.
+
 ## 1.9.3 · Registro exclusivo del jefe y del subjefe
 
 En la base privada abre Extensiones → Apps Script. Sustituye el código por [Finca.gs](Finca.gs), guarda y selecciona Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar. Conserva la misma URL. Revisa que no queden implementaciones antiguas activas conectadas a la base. El jefe debe pulsar Sincronizar ahora y comprobar que desaparece el aviso de actualizar la nube.

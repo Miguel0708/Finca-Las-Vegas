@@ -115,3 +115,65 @@ ctx.createPeriod140({getSheetByName:()=>null,insertSheet:()=>created},template,u
 assert.ok(accumulated.T53.endsWith('!T89+U52'))
 assert.ok(accumulated.T56.endsWith('!T92+L56'))
 console.log('OK fila 44, protección de fórmulas y acumulados de quincena ampliada')
+
+// Una solicitud no puede redirigirse a un tercero. La fila se resuelve por id.
+row(7)[23]='Adelantos'
+d.cfg={price:8500,min:100,max:50000,limit:2}
+const [ana,bea]=d.teams[start].slice(1,3)
+let ref=0
+function request(id,kind,c,phone='8888-7777'){
+ const x=ctx.change(d,id,{key:'req'+(++ref),op:'record',type:'Adelanto',target:bea,kind,c,phone,note:'Transporte'})
+ d.events.unshift(x.event)
+ return x.event
+}
+function decide(e,accept=true){
+ const before=e.status
+ const result=ctx.change(d,'jefe',{op:'decide',expected:before,ref:e.key,accept})
+ Object.assign(e,result.event)
+ assert.throws(()=>ctx.change(d,'jefe',{op:'decide',expected:before,ref:e.key,accept}))
+}
+assert.throws(()=>request(ana,'Recarga',500,'12'))
+const recharge=request(ana,'Recarga',2550,'+505 8888 7777')
+assert.equal(recharge.id,ana)
+assert.equal(recharge.phone,'88887777')
+decide(recharge);sync()
+assert.equal(row(9)[23],'')
+assert.equal(ctx.balance(d.events,ana).advance,0)
+decide(recharge);sync();sync()
+assert.equal(row(9)[23],25.50)
+const other=request(ana,'Otro',7500)
+decide(other);decide(other)
+const second=request(bea,'Recarga',4500)
+decide(second);decide(second)
+sync();sync()
+assert.equal(row(8)[23],40)
+assert.equal(row(9)[23],100.5)
+assert.equal(row(10)[23],45)
+assert.equal(ctx.balance(d.events,ana).advance,10050)
+assert.equal(ctx.balance(d.events,bea).advance,4500)
+d.teams[start].reverse()
+sync();sync()
+assert.equal(row(86)[23],100.5)
+assert.equal(row(85)[23],45)
+assert.equal(row(87)[23],40)
+assert.equal(row(9)[23],'')
+row(86)[23]=98
+assert.throws(sync,/X86/)
+assert.equal(row(86)[23],98)
+row(86)[23]=100.5
+const requests=Array.from({length:3},()=>request(ana,'Recarga',1000))
+assert.throws(()=>request(ana,'Recarga',1000),/4 recargas/)
+decide(requests[1],false)
+request(ana,'Recarga',1000)
+assert.throws(()=>request(ana,'Recarga',1000),/4 recargas/)
+request(ana,'Otro',300)
+assert.throws(()=>request(ana,'Otro',500),/otros adelantos/)
+request(bea,'Recarga',1000)
+sync()
+assert.equal(row(86)[23],100.5)
+assert.equal(row(85)[23],45)
+d.manual.push('2027-01-11')
+d.teams['2027-01-11']=[ana]
+ctx.Utilities.formatDate=()=>'2027-01-11'
+request(ana,'Recarga',1000)
+console.log('OK X por trabajador, entrega única, reordenamiento, importes manuales, cupos y cambio de quincena')

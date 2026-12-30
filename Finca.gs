@@ -100,6 +100,66 @@ function balance(events,id){
 function validDate(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().startsWith(s)}
 function trim(s){check(typeof s==='string'&&s.trim()&&s.length<=140);return s.trim()}
 function proof(p){check(typeof p==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(p));return sign('clave:'+p)}
+// Las solicitudes consumen cupo por fecha de solicitud. La planilla usa la entrega.
+function request194(d,e,r,now){
+ const kind=r.kind===undefined?'Otro':r.kind
+ check(['Recarga','Otro'].includes(kind),'Tipo de adelanto inválido')
+ const cfg=d.cfg, recharge=kind==='Recarga'
+ check(cfg.limit>0,'Los adelantos están desactivados')
+ check(e.c>=cfg.min&&e.c<=cfg.max,'Revisa el monto permitido')
+ const key=periodKey(now,d)
+ if(d.manual?.length&&now>=d.manual[0]){
+  check(active171(d,now)&&d.teams[key]?.includes(e.id),'Consulta con el jefe tu inscripción en la quincena actual.')
+ }
+ const count=d.events.filter(v=>v.id===e.id&&v.type==='Adelanto'&&v.status!=='Rechazado'&&
+  (v.kind||'Otro')===kind&&periodKey(v.requested||v.date,d)===key).length
+ check(count<(recharge?4:cfg.limit),recharge?'Máximo de 4 recargas por quincena.':'Límite de otros adelantos por quincena.')
+ if(recharge){
+  const phone=typeof r.phone==='string'?r.phone.replace(/[\s()-]/g,'').replace(/^\+?505(?=\d{8}$)/,''):''
+  check(/^\d{8}$/.test(phone),'Escribe un teléfono de Nicaragua de 8 dígitos.')
+  e.phone=phone
+  e.note='Recarga · '+phone
+ }else e.note=trim(r.note)
+ e.kind=kind
+ e.status='Pendiente'
+ e.requested=now
+}
+
+// X contiene un total por persona, nunca una suma incremental al sincronizar.
+function advances194(sh,team,d,start){
+ const end=date130(start,14),amounts=new Map()
+ for(const e of d.events){
+  if(e.type==='Adelanto'&&e.status==='Confirmado'&&e.date>=start&&e.date<end)
+   amounts.set(e.id,(amounts.get(e.id)||0)+e.c)
+ }
+ if(!amounts.size)return
+ check(/^adelantos?$/i.test(String(sh.getRange(7,24).getValue()).trim()),'Verifica el encabezado Adelantos de X7 en '+sh.getName())
+ check(new Set(team.map(u=>u.id)).size===team.length,'Hay usuarios duplicados en '+sh.getName())
+ const p=props(),key='paid194.'+sh.getSheetId(),last=JSON.parse(p.getProperty(key)||'{}')
+ const index=new Map(team.map((u,i)=>[u.id,i+8])),writes=[],errors=[]
+ for(const [id,cents] of amounts){
+  const row=index.get(id)
+  if(!row){errors.push(id+' sin fila');continue}
+  const cell=sh.getRange(row,24),value=cell.getValue()
+  const before=value===''?0:typeof value==='number'?Math.round(value*100):NaN
+  if(String(sh.getRange(row,3).getValue()).trim()!==team[row-8].name||cell.getFormula()||before!==cents&&before!==(last[id]||0)){
+   errors.push('X'+row+' · comprueba C$ '+(cents/100).toFixed(2));continue
+  }
+  if(before!==cents)writes.push({cell,value,id,cents,row})
+  else last[id]=cents
+ }
+ for(const {cell,value,id,cents,row} of writes){
+  if(cell.getFormula()||cell.getValue()!==value||String(sh.getRange(row,3).getValue()).trim()!==team[row-8].name){
+   errors.push('X'+row+' cambió');continue
+  }
+  cell.setValue(cents/100)
+  last[id]=cents
+ }
+ if(writes.length)SpreadsheetApp.flush()
+ if(JSON.stringify(last)!==p.getProperty(key))p.setProperty(key,JSON.stringify(last))
+ check(!errors.length,'Revisa Adelantos de '+sh.getName()+' · '+errors.join(', '))
+}
+
 function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
@@ -118,12 +178,8 @@ function change(d,a,r,fromSheet=false){
   const t=r.type,u=admin?find(r.target):find(a)
   check(u&&u.id!=='jefe'&&(admin?['Pago','Descuento']:['Adelanto']).includes(t))
   let e={id:u.id,type:t,key:r.key,q:0,c:r.c,date:now,price:0,note:'',status:'Confirmado'}
-  e.note=trim(r.note)
-  if(admin)check(e.c<=balance(d.events,u.id).net,'Saldo insuficiente')
-  else{
-   check(e.c>=cfg.min&&e.c<=cfg.max&&d.events.filter(v=>v.id===a&&v.type===t&&v.status!=='Rechazado'&&periodKey(v.requested||v.date,d)===periodKey(now,d)).length<cfg.limit,'Límite de adelantos')
-   e.status='Pendiente';e.requested=now
-  }
+  if(admin){e.note=trim(r.note);check(e.c<=balance(d.events,u.id).net,'Saldo insuficiente')}
+  else request194(d,e,r,now)
   open(e.date);check(money(e.c));return {event:e}
  }
  check(admin,'Acceso denegado')
@@ -258,6 +314,10 @@ function change(d,a,r,fromSheet=false){
   open(e.date)
   const status=r.accept===true?(e.type==='Adelanto'&&e.status==='Pendiente'?'Aprobado':'Confirmado'):'Rechazado'
   const date=status==='Confirmado'&&!e.q?now:e.date;open(date)
+  if(e.type==='Adelanto'&&status==='Confirmado'&&d.manual?.length){
+   const start=active171(d,date)
+   check(start&&d.teams[start]?.includes(e.id),'Antes de confirmar, agrega al trabajador a la quincena de entrega.')
+  }
   return {event:{...e,date,status,reply:r.reply?trim(r.reply):''}}
  }
  if(r.op==='close'){
@@ -310,9 +370,10 @@ function api(r){
   if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
- if(x&&(r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||x.event?.type==='Corte'&&x.event.status==='Confirmado')){
+ if(x&&(r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
   try{
    check(d.calendar,'Configura Fechas de cosecha')
+   if(x.event?.type==='Adelanto'&&d.manual.length)check(active171(d,x.event.date),'No hay quincena para la fecha de entrega')
    run150()
    sheetStatus='26-27 actualizado'
   }catch(err){
@@ -327,7 +388,7 @@ function api(r){
  }
  if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+p.getProperty('error151')
  const v=x||refresh?state():d
- const out={supervised193:true,rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
+ const out={topups194:true,supervised193:true,rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(admin)out.retired=v.retired
@@ -399,7 +460,11 @@ function run150(){
   for(const e of d.events)if(e.type==='Corte'&&e.status==='Confirmado')weeks.add(monday130(e.date))
   for(const s of sheets)if(/^Semana \d{4}-\d\d-\d\d$/.test(s.getName())&&p.getProperty('grid'+s.getSheetId()))weeks.add(s.getName().slice(7))
   const issues=[]
-  try{mirror130(ss.getSheetByName('Hoja1'),users,d,null)}catch(e){issues.push(e.message)}
+  try{
+   const first=ss.getSheetByName('Hoja1')
+   mirror130(first,users,d,null)
+   if(anchor)advances194(first,users,d,anchor)
+  }catch(e){issues.push(e.message)}
   if(anchor){
    for(const start of d.manual){
     const sh=ss.getSheetByName('Quincena '+start)
@@ -741,6 +806,7 @@ function syncTeam170(ss,sh,original,d,start){
  if(!saved&&(rows.some((r,i)=>occupied(i))||extra)){
   check(!extra&&!rows.some((r,i)=>i>=43&&occupied(i))&&order.length<=43,'Vincula la quincena antes de integrar Altas')
   mirror130(sh,original,d,start,true)
+  advances194(sh,original,d,start)
   return
  }
  const attached=extra?incoming192(extra,team,d,start):null
@@ -792,6 +858,7 @@ function syncTeam170(ss,sh,original,d,start){
   p.setProperty('numbered192.'+id,'1')
  }
  if(team.length)mirror130(sh,team,d,start,true)
+ advances194(sh,team,d,start)
  if(extra){
   attached.verify?.()
   extra.setName('Respaldo Altas '+start)

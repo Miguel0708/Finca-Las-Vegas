@@ -23,7 +23,7 @@ with sync_playwright() as pw:
  def client():
   p=b.new_page(viewport={'width':375,'height':780})
   p.on('pageerror',lambda e: errors.append(str(e)))
-  p.add_init_script("""Date.now=()=>Date.parse('2026-12-23T18:00:00Z');let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
+  p.add_init_script("""Date.now=()=>Date.parse('2026-12-23T18:00:00Z');let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={updates:()=>window.updatePressed=true,address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
   p.goto('http://127.0.0.1:8872/index.html')
   return p.evaluate
  def send(ev,js):
@@ -93,6 +93,15 @@ with sync_playwright() as pw:
  send(w,"user.value='cafe001';pass.value='"+pwd+"';enter(false)")
  send(w,"fresh.value='abcdefg123';renew()")
  assert w('db.users.length')==1
+ w("document.querySelector('button[onclick*=updates]').click()")
+ assert w("window.updatePressed && !$('cloudUrl')")
+ w("tab=1;render();$('topup').click()")
+ assert w("$('phone') && $('amount') && !$('note')")
+ w("$('amount').value=25;$('phone').value='000';record('Adelanto')")
+ assert w("!pending && !queued().length")
+ w("document.querySelector('[value=Otro]').click()")
+ assert w("$('note') && !$('phone')")
+ w("tab=0;render()")
  if len(sys.argv)>4:
   w("tab=3;chooseWeek('date',db.calendar.starts[5])")
   assert w("document.querySelectorAll('.picker14').length===1 && document.querySelectorAll('.days14 button').length===0 && document.querySelectorAll('.days14 div').length===12")
@@ -163,6 +172,8 @@ with sync_playwright() as pw:
   assert sub('db.temp')
   send(sub,"fresh.value='pruebaprivada';renew()")
   assert sub("!db.price && !db.audit && !db.closes && db.events.every(e=>!('c' in e)&&!e.price) && workers().length===43")
+  sub("tab=2;render();document.querySelector('button[onclick*=updates]').click()")
+  assert sub("window.updatePressed && !$('cloudUrl')")
   sub("tab=1;render();searchDeputy('cafe001')")
   assert sub("document.querySelectorAll('.entry:not([hidden])').length===1")
   for op,target in [('settings',''),('issue','jefe'),('issue','cafe001'),('issue',''),('record',''),('deputy',''),('close',''),('toggle','cafe002'),('join','cafe002')]:

@@ -1,4 +1,4 @@
-name: Probar actualización 1.9.2 a 1.9.3
+name: Probar actualización 1.9.3 a 1.9.4
 on:
   workflow_dispatch:
     inputs:
@@ -19,8 +19,8 @@ jobs:
       - shell: powershell
         run: |
           $ProgressPreference = "SilentlyContinue"
-          Invoke-WebRequest -UseBasicParsing https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.2/FincaLasVegas-1.9.2.exe -OutFile previous.exe
-          if ((Get-FileHash previous.exe).Hash -ne '6e8995febd89dc2dee104d142abb74ea7a12af35b5821e09e4cebc75b3e0cade') { throw 'Descarga de 1.9.2' }
+          Invoke-WebRequest -UseBasicParsing https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.3/FincaLasVegas-1.9.3.exe -OutFile previous.exe
+          if ((Get-FileHash previous.exe).Hash -ne 'd3a215531f29378187f062c38d80a29a63b419f608f7878b741d4da670b022ff') { throw 'Descarga de 1.9.3' }
           $setup = Start-Process .\previous.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
           if ($setup.ExitCode) { throw 'install' }
           $path = "$env:LOCALAPPDATA\Programs\Finca Las Vegas\Finca.exe"
@@ -40,20 +40,20 @@ jobs:
                 $b=$w.FindFirst($scope::Descendants,$button)
                 if($b){
                   $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                  Write-Host 'Confirmada desde el aviso de la 1.9.2'
+                  Write-Host 'Confirmada desde el aviso de la 1.9.3'
                   $clicked=$true
                   break
                 }
               }
             } else {
               $new=Get-Process Finca -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path -and $_.Id -ne $app.Id }
-              if ($new -and (Get-Item $path).VersionInfo.ProductVersion.StartsWith('1.9.3') -and $new.MainWindowTitle -match '1.9.3'){
-                Write-Host 'Windows actualizado y abierto en 1.9.3'
+              if ($new -and (Get-Item $path).VersionInfo.ProductVersion.StartsWith('1.9.4') -and $new.MainWindowTitle -match '1.9.4'){
+                Write-Host 'Windows actualizado y abierto en 1.9.4'
                 exit 0
               }
             }
           }
-          throw 'No se confirmó el reinicio en 1.9.3'
+          throw 'No se confirmó el reinicio en 1.9.4'
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 9
@@ -81,7 +81,7 @@ jobs:
           timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           sleep 8
           adb shell input keyevent 82
-          adb install descargas/FincaLasVegas-1.9.2.apk
+          adb install descargas/FincaLasVegas-1.9.3.apk
           adb shell appops set ni.lasvegas.cosecha REQUEST_INSTALL_PACKAGES allow
           adb shell am start -n ni.lasvegas.cosecha/.Main
           python3 tests/upgrade.py

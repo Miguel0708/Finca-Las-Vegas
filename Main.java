@@ -124,7 +124,8 @@ public class Main extends Activity{
   return false;
  }
  void checkUpdate(final boolean manual){
-  if(checking||isDestroyed()||isFinishing())return;
+  if(isDestroyed()||isFinishing())return;
+  if(checking){if(manual)toastUpdate("Ya hay una búsqueda en curso.");return;}
   checking=true;if(manual)toastUpdate("Buscando actualizaciones…");
   new Thread(new Runnable(){public void run(){
    try(InputStream in=github("https://api.github.com/repos/"+repo+"/releases/latest")){

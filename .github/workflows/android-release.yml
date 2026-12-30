@@ -31,20 +31,20 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows/setup.iss
           if ($LASTEXITCODE) { throw 'Inno Setup' }
           $dest = "$env:LOCALAPPDATA\Programs\Finca Las Vegas"
-          Invoke-WebRequest https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.2/FincaLasVegas-1.9.2.exe -OutFile dist/previous.exe
-          if ((Get-FileHash dist/previous.exe).Hash -ne '6e8995febd89dc2dee104d142abb74ea7a12af35b5821e09e4cebc75b3e0cade') { throw 'Descarga de 1.9.2' }
+          Invoke-WebRequest https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.3/FincaLasVegas-1.9.3.exe -OutFile dist/previous.exe
+          if ((Get-FileHash dist/previous.exe).Hash -ne 'd3a215531f29378187f062c38d80a29a63b419f608f7878b741d4da670b022ff') { throw 'Descarga de 1.9.3' }
           $old = Start-Process dist/previous.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
-          if ($old.ExitCode -or !(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.2")) { throw 'Instalación inicial' }
-          $setup = Start-Process dist/FincaLasVegas-1.9.3.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($old.ExitCode -or !(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.3")) { throw 'Instalación inicial' }
+          $setup = Start-Process dist/FincaLasVegas-1.9.4.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
           if ($setup.ExitCode -or !(Test-Path "$dest\Finca.exe")) { throw 'install' }
-          if (!(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.3")) { throw 'Versión instalada' }
+          if (!(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.4")) { throw 'Versión instalada' }
           $check = Start-Process "$dest\Finca.exe" -ArgumentList '--test' -Wait -PassThru
           if ($check.ExitCode) { throw 'installed test' }
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
-          if ((Get-FileHash descargas/FincaLasVegas-1.9.3.apk).Hash -ne '3f6236c24aa6944031f3d8ceb5a0f57fd6261f7d25e1dbcb2466a668555eb305') { throw 'APK' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.4.apk).Hash -ne '7f273d60f74914d020723f9d1db313bdb27043d136a9b3280abb09b0a5c01290') { throw 'APK' }
       - name: Adjuntar al lanzamiento existente
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v1.9.3 dist/FincaLasVegas-1.9.3.exe descargas/FincaLasVegas-1.9.3.apk --clobber
+          gh release upload v1.9.4 dist/FincaLasVegas-1.9.4.exe descargas/FincaLasVegas-1.9.4.apk --clobber

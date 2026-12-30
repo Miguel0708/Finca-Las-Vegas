@@ -145,12 +145,12 @@ function manualPanel(){
 }
 function settings(){
  const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
- return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Solicitudes por quincena · 0 desactiva','number',db.limit,'1')+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Otros motivos por quincena · 0 desactiva todos los adelantos','number',db.limit,'1')+'<aside>Hasta 4 recargas por trabajador y quincena.</aside>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
 }
 function feed(a){
  return a.map(e=>{
  let u=db.users.find(x=>x.id===e.id),i=db.events.indexOf(e)
- return card('<small>'+e.date+' · '+esc(u.name)+'</small><b>'+e.type+' · '+cash(e.c)+'</b><p>'+(e.q?qty(e.q)+' latas × '+cash(e.price):esc(e.note))+'</p>'+e.status+(e.type==='Pago'?btn('Comprobante PDF','receipt('+i+')',true):'')+' '+esc(e.reply||'')+(boss()&&['Pendiente','Aprobado'].includes(e.status)?btn(e.status==='Aprobado'?'Confirmar entrega':'Aprobar','decide('+i+',true)')+btn('Rechazar','decide('+i+',false)',true):''))
+ return card('<small>'+e.date+' · '+esc(u.name)+' · '+esc(u.id)+'</small><b>'+e.type+' · '+cash(e.c)+'</b><p>'+(e.q?qty(e.q)+' latas × '+cash(e.price):esc(e.note))+'</p>'+e.status+(e.type==='Pago'?btn('Comprobante PDF','receipt('+i+')',true):'')+' '+esc(e.reply||'')+(boss()&&['Pendiente','Aprobado'].includes(e.status)?btn(e.status==='Aprobado'?(e.kind==='Recarga'?'Confirmar recarga realizada':'Confirmar entrega'):'Aprobar','decide('+i+',true)')+btn('Rechazar','decide('+i+',false)',true):''))
  }).join('')||card('Aún no hay movimientos.')
 }
 function dashboard(){
@@ -213,7 +213,7 @@ function receive(raw){
  if(v.calendar&&(!db||!db.calendar)){weekMode='date';weekStart=period(day(),1)}
  session.db=db=v;if(v.calendar)session.lastPeriod=fortnightStart(day());session.last=new Date().toLocaleString('es-NI');save();say('')
  me=db.users&&db.users.find(u=>u.id===db.id)
- if(db.temp){screen='password';show(card(field('fresh','Contraseña nueva · al menos 10 caracteres','password')+btn('Guardar clave','renew()')+btn('Salir','logout()',true)));return}
+ if(db.temp){screen='password';show(card(field('fresh','Contraseña nueva · al menos 10 caracteres','password')+btn('Guardar clave','renew()')+updateButton()+btn('Salir','logout()',true)));return}
  const expanded=[...document.querySelectorAll('.picker14[open]')].map(el=>el.dataset.worker)
  const y=scrollY
  if(done)done(v);else render()
@@ -225,11 +225,14 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.3 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.4 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+}
+function updateButton(){
+ return btn('Buscar actualizaciones','Phone.updates()',true)
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
- return card(btn('Buscar actualizaciones','Phone.updates()',true)+'<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
+ return card(updateButton()+'<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
   (db?'<aside>Última conexión · '+esc(session.last)+'</aside>':'')+
   (paused?'<p>Los envíos y avisos están detenidos.</p>':'')+
   btn(paused?'Reanudar nube':'Pausar nube','pauseCloud()',!paused)+
@@ -317,18 +320,45 @@ function configure(){
  let [price,min,max]=['price','min','max'].map(k=>Math.round(Number(val(k))*100))
  send({op:'settings',price,min,max,limit:Number(val('limit')),review:true})
 }
+function advancePanel(){
+ const allowed=db.limit>0
+ const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&e.status!=='Rechazado'&&period(e.requested||e.date,2)===period(day(),2)).length
+ const waiting=queued().filter(e=>e.kind==='Recarga'&&!e.error).length
+ const controls='<fieldset class="advance-kind"><legend>Tipo de adelanto</legend>'+
+ '<label><input type="radio" name="kind" value="Recarga" id="topup" onchange="advanceFields()" '+(!db.topups194?'disabled':'')+'> Recarga</label>'+
+ '<label><input type="radio" name="kind" value="Otro" checked onchange="advanceFields()"> Otro motivo</label></fieldset>'
+ const hint=db.topups194?'Recargas solicitadas esta quincena · '+used+' de 4'+(waiting?' · '+waiting+' sin enviar':''):'Para pedir recargas, el jefe debe actualizar Finca.gs a 1.9.4 y sincronizar.'
+ return card('<h2>Solicitar adelanto</h2>'+(allowed?'<p>'+cash(db.min)+' a '+cash(db.max)+'</p>'+controls+'<aside>'+hint+'</aside><div id="advanceFields">'+otherFields()+'</div>'+btn('Enviar solicitud',"record('Adelanto')"):'Las solicitudes están desactivadas.'))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
+}
+function otherFields(){
+ return field('note','Motivo obligatorio')+field('amount','Monto solicitado en C$','number')+'<aside>Hasta '+db.limit+' por quincena para otros motivos.</aside>'
+}
+function advanceFields(){
+ $('advanceFields').innerHTML=$('topup').checked?field('amount','Precio de la recarga en C$','number')+'<label>Número de teléfono<input type="tel" id="phone" placeholder="8 dígitos" maxlength="20" autocomplete="off"></label>':otherFields()
+}
+
 function record(type){
  if(!(boss()?['Pago','Descuento'].includes(type):db.id!=='subjefe'&&type==='Adelanto'))return
- const c=Math.round(Number(val('amount'))*100),note=val('note')
- if(!Number.isSafeInteger(c)||c<=0||!note)return alert('Verifica el importe y el motivo.')
+ const recharge=type==='Adelanto'&&$('topup')?.checked
+ const phone=recharge?val('phone').replace(/[\s()-]/g,'').replace(/^\+?505(?=\d{8}$)/,''):''
+ if(recharge&&!/^\d{8}$/.test(phone))return alert('Escribe un teléfono de Nicaragua de 8 dígitos.')
+ const c=Math.round(Number(val('amount'))*100),note=recharge?'Recarga · '+phone:val('note')
+ if(type==='Adelanto'&&(c<db.min||c>db.max))return alert('Revisa los límites de adelantos.')
+ if(recharge){
+  const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&e.status!=='Rechazado'&&period(e.requested||e.date,2)===period(day(),2))
+  if(used.length+queued().filter(e=>e.kind==='Recarga'&&!e.error).length>=4)return alert('Máximo de 4 recargas por quincena.')
+ }
+ if(!Number.isSafeInteger(c)||c<=0||!note||!$('amount').checkValidity())return alert('Verifica el importe y el motivo.')
  const u=boss()?db.users[selected]:me
- if(!u||!confirm(type+' · '+u.name+' · '+cash(c)+' ¿Confirmar?'))return
+ if(!u||!confirm((recharge?note:type)+' · '+u.name+' · '+cash(c)+' ¿Confirmar?'))return
  const r={op:'record',id:db.id,key:key(),type,c,note,target:u.id}
  if(boss())return send(r)
+ r.kind=recharge?'Recarga':'Otro'
+ if(recharge)r.phone=phone
  session.queue.push(r);save();render();flush()
 }
 function decide(i,accept){
- let e=db.events[i],reply=prompt((accept&&e.status==='Aprobado'?'Confirmar entrega de dinero':accept?'Aprobar':'Rechazar')+' · '+cash(e.c)+' · Observación opcional','')
+ let e=db.events[i],reply=prompt((accept&&e.status==='Aprobado'?(e.kind==='Recarga'?'Confirmar recarga realizada':'Confirmar entrega de dinero'):accept?'Aprobar':'Rechazar')+' · '+db.users.find(u=>u.id===e.id).name+' · '+e.id+(e.kind==='Recarga'?' · '+e.note:'')+' · '+cash(e.c)+' · Observación opcional','')
  if(reply!==null)send({op:'decide',accept,expected:e.status,ref:e.key,reply})
 }
 // Las solicitudes de corte locales de versiones anteriores quedan visibles, sin reenvío.
@@ -519,7 +549,7 @@ function editCell(index,i,j=0){
 function deputyPanel(){
  const people=workers()
  const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>' +keyControl190(u)+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
- const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+'<aside>Escribe el total del día por trabajador. Los cambios se envían al guardar la jornada.</aside>')
+ const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(updateButton()+btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+'<aside>Escribe el total del día por trabajador. Los cambios se envían al guardar la jornada.</aside>')
  show('<small>Subjefe · '+esc(session.last)+'</small>'+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
 }
 function searchDeputy(value){
@@ -530,8 +560,8 @@ function render(){
  for(const x of queued())if(x.type==='Corte')x.error='Corte antiguo sin reenviar · '+x.date+' · '+qty(Number(x.q))+' latas. Verifica con el jefe antes de descartarlo.'
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
- const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):card('<h2>Solicitar adelanto</h2>'+cash(db.min)+' a '+cash(db.max)+' · Hasta '+db.limit+' por quincena'+field('amount','Monto en C$','number')+field('note','Motivo obligatorio')+btn('Enviar solicitud',"record('Adelanto')"))+feed(rows(me.id).filter(e=>e.type==='Adelanto'))
- show((boss()&&!db.supervised193?'<article role="alert"><b>Actualiza Finca.gs a 1.9.3</b><p>Hasta actualizar la nube, las versiones antiguas podrían enviar cortes. Después, pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
+ show((boss()&&!db.topups194?'<article role="alert"><b>Actualiza Finca.gs a 1.9.4</b><p>Publica el nuevo script para habilitar recargas, proteger el recuento y registrar entregas en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
  if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
