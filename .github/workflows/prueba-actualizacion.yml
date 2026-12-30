@@ -1,9 +1,15 @@
 name: Probar actualización 1.9.1 a 1.9.2
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      solo_android:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   windows:
+    if: inputs.solo_android == false
     runs-on: windows-latest
     timeout-minutes: 6
     steps:
@@ -60,10 +66,20 @@ jobs:
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager 'system-images;android-33;google_apis;x86_64' 'emulator' > /tmp/sdk.log
-          echo no | avdmanager create avd -n prueba -k 'system-images;android-33;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n prueba -p "$ANDROID_AVD_HOME/prueba.avd" -k 'system-images;android-33;google_apis;x86_64'
+          ls -la "$ANDROID_AVD_HOME"
+          emulator -list-avds
+          adb start-server
           emulator -avd prueba -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
-          timeout 150 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          pid=$!
+          sleep 6
+          kill -0 "$pid" || { tail -30 /tmp/emu.log; exit 1; }
+          timeout 100 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
           timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          sleep 8
           adb shell input keyevent 82
           adb install descargas/FincaLasVegas-1.9.1.apk
           adb shell appops set ni.lasvegas.cosecha REQUEST_INSTALL_PACKAGES allow
