@@ -2,9 +2,15 @@
 
 ## Windows y Android 1.9.7
 
-**Parche de la 1.9.7.** En Recuento rápido, la app guarda un borrador local y pide revisar los cortes de **30 latas o más por persona y día**. Una jornada cerrada sin internet queda pendiente hasta recuperar la conexión con la app abierta. [Cómo recuperar y enviar una jornada](NUBE.md).
+**Cosecha por día · Parche 1.9.7**
 
-Si ya tienes la 1.9.7 anterior, instala los archivos del lanzamiento sobre la aplicación existente. El número de versión sigue igual, por lo que no aparecerá un aviso de versión nueva. Si tienes 1.9.6, puedes usar Buscar actualizaciones.
+Como jefe, abre **Más → Cosecha** en Android o **Cosecha** en Windows. Elige la quincena. En **Latas cortadas** aparece el total de cada día de lunes a sábado. Pulsa una jornada para consultar las latas y el salario bruto por trabajador. Los totales incluyen cortes confirmados de personas retiradas de la lista. Los borradores y envíos pendientes se muestran por separado.
+
+**Latas lavadas** suma lunes y martes, miércoles y jueves, viernes y sábado de cada semana. El detalle muestra los dos días, sus columnas en 26-27 y el rendimiento según los QQ registrados. El historial y los informes anteriores están en **Acumulado de toda la cosecha**.
+
+Este parche no cambia la nube. Si ya tienes la 1.9.7, descarga el instalador actualizado y ábrelo sin desinstalar la app. Desde la 1.9.6 puedes usar **Buscar actualizaciones**.
+
+**Parche de la 1.9.7.** En Recuento rápido, la app guarda un borrador local y pide revisar los cortes de **30 latas o más por persona y día**. Una jornada cerrada sin internet queda pendiente hasta recuperar la conexión con la app abierta. [Cómo recuperar y enviar una jornada](NUBE.md).
 
 **Recuento rápido.** El jefe y el subjefe pueden pulsar **Añadir trabajador** al final de la lista, buscar una ficha o crearla y anotar sus latas. Al terminar, **Guardar jornada** envía los cambios juntos a 26-27. El contador suma solo las cantidades escritas.
 

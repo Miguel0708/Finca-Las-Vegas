@@ -558,7 +558,7 @@ function receive(raw){
  if(v.sheetStatus&&r.op!=='hand195')say(v.sheetStatus)
 }
 function login(setup=false){
- screen='login';weekMode='date';weekStart='';tab=0;selected=-1
+ screen='login';harvestPeriod='';harvestView='cut';weekMode='date';weekStart='';tab=0;selected=-1
  show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.7 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function updateButton(){
@@ -853,29 +853,121 @@ function individual(u){
 function grid(head,data){
  return '<div class="scroll"><table><thead><tr>'+head.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+data.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
+const cutWeekdays=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
+const cutMonth=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
+let harvestPeriod='',harvestView='cut'
+function cutDate(s,year=false){
+ return s?Number(s.slice(8))+' '+cutMonth[Number(s.slice(5,7))-1]+(year?' '+s.slice(0,4):''):''
+}
+function cutPeriods(){
+ const starts=db.calendar?.starts||[],periods=[]
+ for(let i=0;i<starts.length;i+=2){
+  if(starts[i]&&starts[i+1])periods.push({start:starts[i],weeks:starts.slice(i,i+2),index:i})
+ }
+ if(!starts.length&&workers().some(u=>u.days))periods.push({start:'base',weeks:['',''],index:4})
+ for(const start of db.manual||[])periods.push({start,weeks:[start,shiftDate(start,7)],index:-1})
+ const covered=new Set(periods.flatMap(p=>p.weeks))
+ // No inventar una quincena para registros anteriores que solo tienen fecha.
+ for(const e of db.events){
+  if(e.type!=='Corte'||e.status!=='Confirmado'||!e.date)continue
+  const start=period(e.date,1)
+  if(!covered.has(start)){
+   periods.push({start,weeks:[start],index:-1})
+   covered.add(start)
+  }
+ }
+ return periods.sort((a,b)=>b.start.localeCompare(a.start))
+}
+function cutPeriodLabel(p){
+ if(p.start==='base')return 'Hoja1 · Sin fechas vinculadas'
+ const end=shiftDate(p.weeks[p.weeks.length-1],5)
+ return (p.index===4?'Hoja1 · ':p.weeks.length===1?'Semana · ':'')+cutDate(p.start,p.start.slice(0,4)!==end.slice(0,4))+' – '+cutDate(end,true)
+}
+function cutLedger(p){
+ const people=workers(),all=new Map(people.map(u=>[u.id,u]))
+ const ids=[...(db.teams?.[p.start]||[]),...(db.retired?.[p.start]||[]),...all.keys()]
+ const byDay=new Map()
+ const end=p.start==='base'?'':shiftDate(p.weeks[p.weeks.length-1],5)
+ for(const e of db.events){
+  if(e.status!=='Confirmado'||e.type!=='Corte'||!e.q||e.date<p.start||e.date>end)continue
+  if(!byDay.has(e.date))byDay.set(e.date,new Map())
+  const map=byDay.get(e.date),old=map.get(e.id)||{q:0,c:0}
+  map.set(e.id,{q:old.q+e.q,c:old.c+e.c})
+ }
+ return p.weeks.map((start,w)=>cutWeekdays.map((name,i)=>{
+  const date=start?shiftDate(start,i):'',k=p.index<0?-1:p.index+w
+  const lines=[],events=byDay.get(date)
+  for(const id of new Set([...ids,...(events?.keys()||[])])){
+   const u=all.get(id)
+   const imported=u&&k>=0&&(k<4||u.days)
+   const q=imported?dayCell(u,i,k,start):events?.get(id)?.q||0
+   if(q)lines.push({name:u?.name||id,q,c:imported?q*[13000,13000,10000,10000,8500,8500][k]:events.get(id).c})
+  }
+  const other=k>=0&&k<4?db.calendar.other?.[k*6+i]||0:0
+  if(other)lines.push({name:'Otros · histórico',q:other,c:other*(k<2?13000:10000)})
+  return {date,name,col:columns[1+6*w+i],lines,other,q:sum(lines,t=>t.q),c:sum(lines,t=>t.c)}
+ }))
+}
+function cutRow(d){
+ const title='<span>'+d.name+' <small>'+cutDate(d.date)+'</small></span>'
+ const today=d.date===day()?' currentCut':''
+ const total='<b>'+qty(d.q)+'</b>'
+ if(!d.q)return '<div class="cutEmpty'+today+'">'+title+'<span>'+(d.date>day()?'Por venir':'Sin cortes')+'</span></div>'
+ const n=d.lines.length
+ const count=d.other?'Incluye cortes sin ficha individual':n+(n===1?' trabajador':' trabajadores')+' · Promedio '+qty(d.q/n)+' latas'
+ return '<details class="cutDay'+today+'"><summary>'+title+total+'</summary><div class="cutInside">'+
+ (d.date>day()?'<p role="alert">La hoja tiene cortes en una fecha futura. Revisa el calendario.</p>':'')+
+ '<b>'+cash(d.c)+' brutos</b><small>'+count+'</small>'+
+ d.lines.map(t=>'<div class="cutPerson"><span>'+esc(t.name)+'</span><span>'+qty(t.q)+' latas<small>'+cash(t.c)+'</small></span></div>').join('')+'</div></details>'
+}
+function washedRow(a,b,index,base){
+ // En Hoja1 los QQ se guardan por lote. En las demás hojas se preservan las dos claves diarias.
+ const refs=base?['lote'+index]:[a.date,b.date]
+ const qq=sum(refs,r=>db.lots?.[r]||0),q=a.q+b.q
+ const control=(ref,label)=>btn(label+' · '+qty(db.lots?.[ref]||0)+' QQ',"oreado('"+ref+"')",true)
+ const dates=a.date?cutDate(a.date)+' + '+cutDate(b.date)+' · ':''
+ return '<details class="cutDay washDay"><summary><span>'+a.name+' + '+b.name+'<small>'+dates+a.col+' + '+b.col+'</small></span><b>'+(q?qty(q):'—')+'</b></summary>'+
+ '<div class="cutInside"><p>'+a.name+' '+qty(a.q)+' + '+b.name+' '+qty(b.q)+'</p>'+
+ '<b>'+qty(qq)+' QQ oreados</b><small>Rendimiento · '+(qq?qty(q/qq)+' latas/QQ':'Sin dato')+'</small>'+
+ (base?control(refs[0],'Editar lote'):[a,b].filter(t=>t.date<=day()&&(t.q||db.lots?.[t.date])).map(t=>control(t.date,t.name)).join(''))+'</div></details>'
+}
+function harvestDays(){
+ const periods=cutPeriods(),now=day()
+ if(!periods.length)return card('<h2>Latas por día</h2><p>Aún no hay jornadas. Selecciona el inicio de la quincena en Ajustes.</p>')
+ const p=periods.find(x=>x.start===harvestPeriod)||periods.find(x=>x.start<=now&&now<=shiftDate(x.weeks[x.weeks.length-1],6))||periods[0]
+ const weeks=cutLedger(p),washed=harvestView==='washed'
+ const controls='<div class="cutTools"><label>Quincena<select id="cutPeriod" onchange="harvestPeriod=this.value;render()">'+periods.map(x=>'<option value="'+x.start+'" '+(x===p?'selected':'')+'>'+cutPeriodLabel(x)+'</option>').join('')+'</select></label>'+
+ '<div class="cutSwitch">'+[['cut','Latas cortadas'],['washed','Latas lavadas']].map(([key,label])=>'<button aria-pressed="'+(key===harvestView)+'" onclick="harvestView=\''+key+'\';render()">'+label+'</button>').join('')+'</div></div>'
+ const sheets=weeks.map((week,i)=>{
+  const rows=washed?[0,2,4].map(j=>washedRow(week[j],week[j+1],i*3+j/2,p.index===4)):week.map(cutRow)
+  return '<article class="cutWeek"><div class="cutHead"><b>Semana '+(i+1)+'</b><small>Latas</small></div>'+rows.join('')+
+   '<div class="cutFoot"><span>Total semanal</span><b>'+qty(sum(week,d=>d.q))+'</b></div></article>'
+ }).join('')
+ const days=weeks.flat()
+ const qq=p.index===4?sum([0,1,2,3,4,5],n=>db.lots?.['lote'+n]||0):sum(days,t=>db.lots?.[t.date]||0)
+ return '<section class="cutReport">'+controls+'<div class="cutWeeks">'+sheets+'</div>'+
+ '<div class="cutTotal"><span>'+(weeks.length===2?'Total de la quincena':'Total de la semana')+'<small>'+(washed?qty(qq)+' QQ oreados':cash(sum(days,d=>d.c))+' brutos')+'</small></span><b>'+qty(sum(days,d=>d.q))+' latas</b></div>'+
+ '<aside>'+(washed?'Cada lote suma dos días de corte. Toca el lote para consultar los QQ y el rendimiento.':'Toca un día para ver el corte de cada trabajador. Solo se suman los registros confirmados.')+'</aside></section>'
+}
 function harvest(){
+ if(!boss())return ''
+ let action=''
+ if(db.format!==130)action+=card('Actualiza la implementación de Finca.gs a 1.3.0 y sincroniza.')
+ else action+=((db.release===150)?btn('Recuento rápido','quick()'):btn('Registrar jornada','dailyForm()'))+(db.roster?'':card('Selecciona Cosecha130.json para usar el orden de Hoja1.'+btn(db.imported?'Eliminar JSON anterior y reemplazar':'Importar Cosecha130.json','Phone.choose()',true)))
+
  const list=workers().map(u=>({u,...progress(u)}))
  const archive=list.some(x=>x.u.days),t=totals(db.events)
  let html='<div class=hero><small>LATAS ACUM · COSECHA COMPLETA</small><strong>'+qty(sum(list,x=>x.all)+(db.priorOther||0))+'</strong>'+cash(sum(list,x=>x.gross))+' · Bruto del equipo</div>'+ (db.priorOther?card('El acumulado incluye '+qty(db.priorOther)+' latas de períodos anteriores fuera del equipo actual.'):'')+''
- if(db.format!==130)html+=card('Actualiza la implementación de Finca.gs a 1.3.0 y sincroniza.')
- else html+=((db.release===150)?btn('Recuento rápido','quick()'):btn('Registrar jornada','dailyForm()'))+(db.roster?'':card('Selecciona Cosecha130.json para usar el orden de Hoja1.'+btn(db.imported?'Eliminar JSON anterior y reemplazar':'Importar Cosecha130.json','Phone.choose()',true)))
  html+=card('<h2>Por trabajador</h2><aside>Toca el nombre para consultar su ficha. Desliza para ver todas las columnas.</aside>'+grid(['Nombre','Hoja1','Nuevas','Acum.','Bruto acum.'],list.map(x=>['<button class=link onclick="selected='+db.users.indexOf(x.u)+';tab=0;render()">'+esc(x.u.name)+'</button>',qty(x.base),qty(x.current.q),qty(x.all),cash(x.gross)])))
  const base=sum(list,x=>x.base),days=columns.map((_,i)=>sum(list,x=>x.u.days?x.u.days[i]:0))
- const dates=[...new Set(db.events.filter(e=>e.q&&e.status==='Confirmado').map(e=>e.date))].sort().reverse()
- let lots=[]
  if(archive){
   html+=card('<h2>Totales · Hoja1</h2><small>C52–Y52 · Planilla original</small>'+grid(['Concepto','Total'],[
    ['D · Personas',sum(list,x=>x.u.persons||0)],['L · E a K',qty(sum(days.slice(0,7),x=>x))],['T · M a S',qty(sum(days.slice(7),x=>x))],['U · Latas',qty(base)],['W · Salario',cash(base*8500)],['X · Adelantos',cash(0)],['Y · Total',cash(base*8500)]])+
    '<details><summary>Totales por columna</summary>'+grid(['Jornada','Latas'],columns.map((c,i)=>[c,qty(days[i])]))+'</details>')
-  lots=[1,3,5,7,9,11].map((i,j)=>[columns[i]+' + '+columns[i+1],days[i]+days[i+1],'lote'+j])
  }
  html+=card('<h2>Nuevos registros</h2>'+qty(t.q)+' latas · '+cash(t.gross)+'<br>Adelantos · '+cash(t.advance)+'<br>Descuentos · '+cash(t.discount)+'<br>Pagos · '+cash(t.paid)+'<br><b>Saldo · '+cash(t.net)+'</b>')
- lots.push(...dates.map(d=>[d,sum(db.events.filter(e=>e.date===d&&e.status==='Confirmado'),e=>e.q),d]))
- const qq=r=>(db.lots||{})[r[2]]||0
- html+=card('<h2>Latas lavadas</h2><aside>Hoja1 por pares de columnas. Cada fecha nueva agrupa los cortes confirmados de ese día. Toca los QQ oreados para editarlos.</aside>'+
- grid(['Lote','Lavadas','Equiv. QQ oreados','Latas/QQ'],lots.map(r=>[r[0],qty(r[1]),'<button class=link onclick="oreado(\''+r[2]+'\')">'+qty(qq(r))+'</button>',qq(r)?qty(r[1]/qq(r)):'Sin dato']))+
- '<p><b>QQ Acum · '+qty(sum(lots,qq))+'</b></p>')
- return html+btn('Imprimir o guardar PDF','Phone.printPage()',true)
+ html+=card('<b>QQ Acum · '+qty(sum(Object.values(db.lots||{}),v=>v))+'</b>')
+ return harvestDays()+action+'<article class="season"><details><summary>Acumulado de toda la cosecha</summary>'+html+'</details></article>'+btn('Imprimir o guardar PDF','Phone.printPage()',true)
 }
 function oreado(ref){
  const raw=prompt('Equivalente en QQ oreados',String(db.lots[ref]||0))
@@ -1010,6 +1102,7 @@ function searchDeputy(value){
  document.querySelectorAll('.entry').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(value.toLowerCase()))
 }
 function render(){
+ if(!boss()||tab!==5){harvestView='cut';harvestPeriod=''}
  screen='main'
  for(const x of queued())if(x.type==='Corte')x.error='Corte antiguo sin reenviar · '+x.date+' · '+qty(Number(x.q))+' latas. Verifica con el jefe antes de descartarlo.'
  if(db.id==='subjefe')return deputyPanel()

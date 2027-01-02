@@ -62,6 +62,7 @@ with sync_playwright() as pw:
   detail=Path(sys.argv[2]).read_text()
   a('tab=5;render()')
   send(a,'send({op:"archive",rows:('+detail+').rows})')
+  a("harvestView='washed'")
   assert a("workers().length===51 && harvest().includes('3918.25') && harvest().includes('268323.75') && harvest().includes('709.50') && harvest().includes('3156.75') && harvest().includes('Sin dato')")
   send(a,"send({op:'oreado',ref:'lote0',qq:10})")
   assert a("harvest().includes('70.95')")

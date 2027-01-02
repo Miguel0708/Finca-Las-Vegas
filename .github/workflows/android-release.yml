@@ -68,7 +68,7 @@ jobs:
           if ($check.ExitCode) { throw 'installed test' }
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
-          if ((Get-FileHash descargas/FincaLasVegas-1.9.7.apk).Hash -ne 'cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5') { throw 'APK' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.7.apk).Hash -ne '9e6994b137601f36092f28414595f1d9580959339a2067bf9d77ac184b1a3b93') { throw 'APK' }
       - name: Conservar el instalador de Windows verificado
         if: inputs.parche_pc || inputs.parche_197
         uses: actions/upload-artifact@v4
@@ -120,11 +120,11 @@ jobs:
           repo=repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.7
           gh api "$repo" > before.json
           jq -e '.id==507570673 and (.draft==false) and (.prerelease==false)' before.json
-          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.exe" and .digest=="sha256:40eb885242da3f9fbfd95d8a670e0b26507a8a5f0281995721133decf6f02e69")' before.json >/dev/null
-          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.apk" and .digest=="sha256:8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8")' before.json >/dev/null
+          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.exe" and .digest=="sha256:bc23d54fe03dfc69bd00363d4ea935ea4c799750a63e2d4577e1b78212250a47")' before.json >/dev/null
+          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.apk" and .digest=="sha256:cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5")' before.json >/dev/null
           apk=descargas/FincaLasVegas-1.9.7.apk
           exe=dist/FincaLasVegas-1.9.7.exe
-          echo "cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5  $apk" | sha256sum -c -
+          echo "9e6994b137601f36092f28414595f1d9580959339a2067bf9d77ac184b1a3b93  $apk" | sha256sum -c -
           sha256sum "$exe"
           gh release upload v1.9.7 "$exe" "$apk" --clobber
           gh api "$repo" > after.json

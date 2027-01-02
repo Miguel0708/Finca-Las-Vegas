@@ -33,12 +33,12 @@ jobs:
           timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           sleep 8
           adb shell input keyevent 82
-          git show b796675141f0a60c760fa5b50f5d55e0895f5421:descargas/FincaLasVegas-1.9.7.apk > /tmp/anterior.apk
-          echo '8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8  /tmp/anterior.apk' | sha256sum -c -
+          git show e4fcccbee942726e4a99984c870ed8df98e0e1c2:descargas/FincaLasVegas-1.9.7.apk > /tmp/anterior.apk
+          echo 'cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5  /tmp/anterior.apk' | sha256sum -c -
           adb install /tmp/anterior.apk
           adb install -r descargas/FincaLasVegas-1.9.7.apk
           adb shell dumpsys package ni.lasvegas.cosecha > /tmp/paquete
-          grep -F 'versionCode=10909' /tmp/paquete
+          grep -F 'versionCode=10910' /tmp/paquete
           grep -F 'versionName=1.9.7' /tmp/paquete
           adb shell am start -W -n ni.lasvegas.cosecha/.Main
           sleep 7

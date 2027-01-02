@@ -60,5 +60,43 @@ progress{accent-color:#8a1e3b}
 #root .picker.unusual input{border-color:#c5832f}
 #receipt196 .receiptAction{position:sticky;bottom:0;background:#fff;padding-block:8px}
 #root .sticky{z-index:2}
+/* Cosecha · lectura diaria y lotes de lavado */
+.cutReport{font-variant-numeric:tabular-nums;color:#163d32}
+#root .cutTools label{margin:0;font-size:13px;color:#50665b}
+#root #cutPeriod{max-width:100%;width:100%;font-size:15px;padding:11px 10px;margin:5px 0 12px;border-radius:12px;color:#123e31;background:#fff;border:1px solid #cedbd3}
+.cutSwitch{display:grid;grid-template-columns:1fr 1fr;background:#e6ece5;padding:4px;border-radius:15px;gap:4px}
+#root .cutSwitch button{width:100%;min-width:0;min-height:43px;font-size:14px;padding:8px 2px;margin:0;background:transparent;color:#395b4d;border-radius:11px}
+#root .cutSwitch [aria-pressed=true]{background:#124d3d;color:white;box-shadow:0 2px 5px #16382c1e}
+.cutWeeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));align-items:start;gap:12px;margin:12px 0}
+#root .cutWeeks .cutWeek{padding:0;margin:0;border-radius:17px;overflow:hidden;background:white;border:1px solid #dbe4dc}
+.cutHead,.cutFoot,.cutTotal,.cutPerson,#root .cutWeek summary,.cutEmpty{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cutHead,.cutFoot{padding:12px 37px 12px 15px;background:#e5f1e9;font-size:15px}
+#root .cutHead small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#33634d}
+#root .cutWeek .cutDay,.cutEmpty{margin:0;padding:0;border:0;border-bottom:1px solid #eaece5}
+#root .cutWeek summary,.cutEmpty{padding:10px 37px 10px 15px;position:relative;font-size:14px;min-height:49px;line-height:1.4;list-style:none;cursor:pointer;font-weight:630}
+#root .cutWeek summary::after{content:"";position:absolute;right:16px;top:calc(50% - 6px);width:7px;height:7px;transform:rotate(45deg);border-right:2px solid #668676;border-bottom:2px solid #668676}
+#root .cutWeek [open]>summary::after{transform:rotate(225deg);top:calc(50% - 2px)}
+#root .cutWeek summary b,#root .cutFoot b{font-size:17px;letter-spacing:-.4px;color:#125239}
+#root .cutWeek summary small,#root .cutEmpty small{font-size:12px;display:inline-block;color:#66776e;font-weight:500;margin-left:4px}
+#root .cutWeek .washDay small{display:block;margin:3px 0 0}
+#root .cutWeek .washDay summary{min-height:72px}
+#root .cutWeek .currentCut{box-shadow:inset 4px 0 #98264b;background:#fff5f6}
+#root .cutWeek .currentCut summary,#root .cutWeek .currentCut summary b{color:#8f1f42}
+#root .cutWeek .cutEmpty{cursor:default;color:#586b62}
+.cutEmpty>span:last-child{font-size:12px;font-weight:500}
+.cutInside{padding:12px 15px;background:#f8faf7;font-size:14px}
+.cutPerson{border-top:1px solid #e1e8df;padding:9px 0;margin-top:6px;line-height:1.4}
+.cutPerson span:last-child{text-align:right;font-weight:650;flex:none}
+#root .cutPerson small{font-size:12px;font-weight:500}
+.cutFoot{background:#f2f6f0;font-weight:650}
+.cutTotal{background:#123e32;color:#fff;border-radius:15px;padding:15px;font-size:14px;font-weight:650}
+#root .cutTotal b{color:#fff;font-size:18px;text-align:right}
+#root .cutTotal small{color:#f2dbac;font-size:13px}
+#root .cutReport>aside{margin-top:9px}
+#root .season>details{border:none}
+#root .season>details>summary{color:#812044;cursor:pointer}
+#root .season article{padding-inline:0;border:0;box-shadow:none}
+@media(min-width:850px){.cutTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,1fr);align-items:end;gap:22px}#root #cutPeriod{margin-bottom:0}.cutWeeks{gap:20px}}
+@media print{.cutSwitch button[aria-pressed=false]{display:none}.cutWeeks{grid-template-columns:1fr 1fr}.cutWeek,.cutDay{break-inside:avoid}.cutSwitch [aria-pressed=true]{display:block!important}}
 </style><header><img src=grano.png alt="Finca Las Vegas"><div><small>COSECHA · NICARAGUA</small><h1>Finca Las Vegas</h1></div></header><div id=status></div><main id=root></main>
 <script src="intro.js"></script><script src="cloud.js"></script></html>
