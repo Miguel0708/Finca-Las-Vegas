@@ -145,7 +145,7 @@ with sync_playwright() as pw:
  assert w("!document.getElementById('q') && !document.body.innerText.includes('Registrar corte')")
  w("record('Corte');quick();dailyForm();editCell(0,0)")
  assert w('queued().length===0 && !pending')
- for op in ['record','daily','fast','correct','settings','decide','archive','replace','import']:
+ for op in ['hand195','record','daily','fast','correct','settings','decide','archive','replace','import']:
   req=w("JSON.stringify({op:'"+op+"',type:'Corte',id:db.id,target:db.id,date:day(),price:8500,q:3.25,before:0,list:[{id:db.id,q:3.25,before:0,price:8500}],token:db.token,key:key()})")
   assert 'Acceso denegado' in json.loads(server.evaluate('r=>post(r)',req))['error'],op
  w("session.queue.push({id:db.id,key:key(),op:'record',type:'Corte',q:3.25,c:27625,date:day()});render();flush()")
@@ -183,6 +183,15 @@ with sync_playwright() as pw:
   send(sub,"tab=0;render();quick();cafe003.value='1.25';cafe003.oninput();saveFast()")
   assert sub("db.events.some(e=>e.id==='cafe003'&&e.q===1.25)")
   send(sub,"quick();cafe003.value='0';cafe003.oninput();saveFast()")
+  assert sub("document.body.innerText.includes('Registrar adelanto presencial')")
+  r=send(sub,"openHand();handPerson.value='cafe002';handFields();amount.value='50';note.value='Comida';deliverHand()")
+  assert sub("db.desk195.people.cafe002.cash===5000 && db.events.every(e=>e.type==='Corte')")
+  assert json.loads(server.evaluate('r=>post(r)',r))['desk195']['people']['cafe002']['cash']==5000
+  send(a,'flush(true)')
+  send(a,"tab=1;render();openHand();handPerson.value='cafe002';handFields();handPhone.click();amount.value='25';phone.value='8888-7777';deliverHand()")
+  assert a("db.desk195.people.cafe002.phone===2500 && totals(rows('cafe002')).advance===7500")
+  send(w,'flush(true)')
+  assert w("!db.desk195 && !db.events.some(e=>e.id==='cafe002')")
   send(a,"manageDeputy(true)")
   req=sub("JSON.stringify({id:db.id,token:db.token,op:'sync'})")
   assert 'error' in json.loads(server.evaluate('r=>post(r)',req))

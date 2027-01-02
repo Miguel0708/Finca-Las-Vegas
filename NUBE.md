@@ -1,3 +1,16 @@
+## 1.9.5 · Registrar adelantos presenciales
+
+1. Haz una copia de seguridad. Abre la base privada de Finca Las Vegas en Google Sheets. En **Extensiones → Apps Script**, sustituye el código anterior por [Finca.gs](Finca.gs) y guarda.
+2. Abre **Implementar → Gestionar implementaciones**. Elige la aplicación web en uso, pulsa el lápiz, selecciona **Nueva versión** y pulsa **Implementar**. Mantén la URL /exec, las propiedades y los activadores. No repitas la activación ni la importación del JSON.
+3. Actualiza la app y pulsa **Sincronizar ahora**. Verifica la quincena activa y que esté vinculada a 26-27, con el encabezado Adelantos en X7.
+4. Para entregas nuevas, el jefe entra en **Resumen** o **Revisar** y el subjefe en **Recuento**. Pulsa **Registrar adelanto presencial** y selecciona al trabajador. Revisa el total de esa persona y los avisos de solicitudes sin resolver. Si ya existe una solicitud por la misma entrega, el jefe debe tramitarla en Revisar una sola vez.
+5. En **Efectivo** escribe monto y motivo. En **Recarga** escribe precio y teléfono nicaragüense de ocho dígitos. Realiza la entrega o la recarga por tu cuenta. Confirma en la app después de hacerla. La app requiere conexión y asigna la fecha actual de Nicaragua.
+6. El aviso de registro indica si 26-27 se actualizó. Si la entrega quedó guardada con la hoja pendiente, evita volver a registrarla. El jefe puede sincronizar, comprobar la fila y resolver conflictos de datos manuales.
+
+Los adelantos en efectivo comparten el límite de otros motivos. Las recargas presenciales y las solicitadas desde la app comparten cuatro cupos por trabajador y quincena. Se aplican el mínimo y el máximo definidos por el jefe. El límite cero desactiva ambos tipos.
+
+Un adelanto de C$ 200 más una recarga de C$ 50 dejan C$ 250 en la columna X del trabajador en la quincena de entrega, y reducen su saldo en C$ 250. El detalle y quién registró la entrega quedan en la base privada. El formulario del subjefe muestra los importes acumulados y el número de solicitudes abiertas, sin dar acceso a salarios, motivos ni teléfonos de operaciones anteriores.
+
 ## 1.9.4 · Recargas y adelantos por trabajador
 
 1. Guarda una copia de seguridad de 26-27. En la **base privada**, abre Extensiones → Apps Script, reemplaza el código anterior por [Finca.gs](Finca.gs) y guarda.

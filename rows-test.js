@@ -172,6 +172,48 @@ request(bea,'Recarga',1000)
 sync()
 assert.equal(row(86)[23],100.5)
 assert.equal(row(85)[23],45)
+// Efectivo del jefe + recarga del subjefe + solicitud desde la app.
+const carla=d.teams[start][4], otherId=d.teams[start][5], carlaRow=12
+const atDesk={op:'hand195',key:'cash195',target:carla,kind:'Otro',date:'2027-01-10',start,c:20000,note:'Transporte',before:0,open:0}
+assert.throws(()=>ctx.change(d,carla,atDesk),/Acceso denegado/)
+assert.throws(()=>ctx.change(d,'jefe',{...atDesk,target:'jefe'}))
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,target:'cafe999'}))
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,start:'2026-12-14'}))
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,c:200.2}))
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,note:' '}))
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,kind:'Recarga',phone:'123'}))
+d.closes.push({start,end:'2027-01-10'})
+assert.throws(()=>ctx.change(d,'jefe',atDesk),/cerrado/)
+d.closes.pop()
+const initialNet=ctx.balance(d.events,carla).net
+const cash195=ctx.change(d,'jefe',atDesk).event
+assert.equal(cash195.status,'Confirmado')
+assert.equal(cash195.by,'jefe')
+d.events.unshift(cash195)
+sync();sync()
+assert.equal(row(carlaRow)[23],200)
+assert.throws(()=>ctx.deputyChange(d,atDesk),/cambiaron/)
+const phone195=ctx.deputyChange(d,{...atDesk,key:'phone195',kind:'Recarga',phone:'8888-7777',before:20000,c:5000}).event
+assert.equal(phone195.by,'subjefe')
+d.events.unshift(phone195)
+sync()
+assert.equal(row(carlaRow)[23],250)
+const requested195=request(carla,'Recarga',2500)
+decide(requested195);sync()
+assert.equal(row(carlaRow)[23],250)
+decide(requested195);sync();sync()
+assert.equal(row(carlaRow)[23],275)
+assert.equal(row(carlaRow+1)[23],'')
+assert.equal(ctx.balance(d.events,carla).net,initialNet-27500)
+const summary195=ctx.desk195(d,atDesk.date).people[carla]
+assert.equal(summary195.phone,7500)
+assert.equal(summary195.cash,20000)
+request(carla,'Recarga',1000)
+request(carla,'Recarga',1000)
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,before:27500,open:2,kind:'Recarga',phone:'88887777'}),/4 recargas/)
+assert.equal(ctx.deputyChange(d,{...atDesk,before:27500,open:2}).event.kind,'Otro')
+assert.equal(ctx.change(d,'jefe',{...atDesk,target:otherId,kind:'Recarga',phone:'88887777'}).event.kind,'Recarga')
+console.log('OK entrega presencial, recargas, solicitudes, filas, saldo, cupos, permisos y concurrencia')
 d.manual.push('2027-01-11')
 d.teams['2027-01-11']=[ana]
 ctx.Utilities.formatDate=()=>'2027-01-11'

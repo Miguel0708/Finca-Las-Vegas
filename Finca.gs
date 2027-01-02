@@ -85,7 +85,7 @@ function informes(){
   sh.setFrozenRows(1);sh.autoResizeColumns(1,header.length)
  }
  put('Usuarios',['Usuario','Nombre','Estado','Octubre','Noviembre','Sin fecha'],ordered130(d).map(u=>[u.id==='jefe'?adminLogin:u.id,u.id==='jefe'?adminLogin:u.name,u.off?'Inactivo':u.temp?'Temporal':'Activo',...(u.history||['','',''])]))
- for(const t of ['Corte','Adelanto','Descuento','Pago'])put(t+'s',['Fecha','Usuario','Latas','C$ por lata','C$ importe','Estado','Motivo','Respuesta','Referencia'],d.events.filter(e=>e.type===t).map(e=>[e.date,e.id,e.q||'',e.price/100,e.c/100,e.status,e.note,e.reply||'',e.key]))
+ for(const t of ['Corte','Adelanto','Descuento','Pago'])put(t+'s',['Fecha','Usuario','Latas','C$ por lata','C$ importe','Estado','Motivo','Respuesta','Referencia'],d.events.filter(e=>e.type===t).map(e=>[e.date,e.id,e.q||'',e.price/100,e.c/100,e.status,e.source==='Presencial'?'Presencial · '+e.by+' · '+(e.kind==='Recarga'?'':'Efectivo · ')+e.note:e.note,e.reply||'',e.key]))
  put('Configuración',['C$ por lata','Mínimo C$','Máximo C$','Solicitudes','Registro de latas'],[[d.cfg.price/100,d.cfg.min/100,d.cfg.max/100,d.cfg.limit,"Jefe y subjefe"]])
  put('Planillas',['Desde','Hasta','Usuario','Latas','Bruto C$','Adelantos','Descuentos','Pagos','Neto período'],d.closes.flatMap(c=>c.lines.map(l=>[c.start,c.end,l.id,l.q,l.gross/100,l.advance/100,l.discount/100,l.paid/100,l.net/100])))
  put('Auditoría',['Fecha UTC','Usuario','Operación','Afectado','Referencia'],d.audit.map(a=>[a.time,a.actor,a.op,a.target,a.key]))
@@ -123,6 +123,40 @@ function request194(d,e,r,now){
  e.kind=kind
  e.status='Pendiente'
  e.requested=now
+}
+
+// Solo totales de la quincena para el formulario compartido. El subjefe no
+// recibe salarios, teléfonos, motivos ni los movimientos privados de las cuentas.
+function desk195(d,date){
+ const anchor=d.calendar?.starts[4]
+ const start=active171(d,date)||(anchor&&date>=anchor&&date<date130(anchor,14)?anchor:null)
+ const {min,max,limit}=d.cfg,people={}
+ if(!start)return {date,start:null}
+ const ids=start===anchor?ordered130(d).filter(u=>u.position!=null).map(u=>u.id):d.teams[start]||[]
+ for(const id of ids)people[id]={cash:0,phone:0,open:0}
+ const end=date130(start,14)
+ for(const e of d.events){
+  const row=people[e.id]
+  if(!row||e.type!=='Adelanto')continue
+  if(e.status==='Pendiente'||e.status==='Aprobado')row.open++
+  if(e.status==='Confirmado'&&e.date>=start&&e.date<end)row[e.kind==='Recarga'?'phone':'cash']+=e.c
+ }
+ return {date,start,min,max,limit,people}
+}
+function hand195(d,actor,r){
+ check(actor==='jefe'||actor==='subjefe','Acceso denegado')
+ const date=today(),desk=desk195(d,date)
+ check(desk.start&&r.start===desk.start&&r.date===date,'Verifica el día y la quincena. Sincroniza antes de registrar.')
+ check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+ const id=r.target
+ check(typeof id==='string'&&/^cafe[0-9]+$/.test(id)&&d.users.some(u=>u.id===id&&!u.hidden)&&desk.people[id],'Selecciona un trabajador de esta quincena.')
+ const row=desk.people[id]
+ check(r.before===row.cash+row.phone&&r.open===row.open,'Los adelantos cambiaron. Sincroniza y revisa las entregas antes de repetir.')
+ check(['Otro','Recarga'].includes(r.kind)&&Number.isSafeInteger(r.c)&&r.c>0&&r.c<=1e9,'Verifica el tipo y el monto.')
+ const event={key:r.key,id,date,c:r.c,type:'Adelanto',q:0,price:0,by:actor,source:'Presencial'}
+ request194(d,event,r,date)
+ event.status='Confirmado'
+ return {event}
 }
 
 // X contiene un total por persona, nunca una suma incremental al sincronizar.
@@ -163,6 +197,7 @@ function advances194(sh,team,d,start){
 function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+ if(r.op==='hand195')return hand195(d,a,r)
  // Un trabajador puede cambiar su clave y pedir adelantos. Los cortes se cargan desde administración.
  if(!admin)check(r.op==='password'||(r.op==='record'&&r.type==='Adelanto'),'Solo el jefe y el subjefe pueden registrar latas')
  if(d.manual&&d.calendar&&now>=date130(d.calendar.starts[4],14)&&(r.op==='join'||r.op==='issue'&&!r.target))check(active171(d,now),'Inicia la nueva quincena en Ajustes')
@@ -332,7 +367,7 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['hand195','reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
  const sub=a==='subjefe'
@@ -390,6 +425,7 @@ function api(r){
  const v=x||refresh?state():d
  const out={topups194:true,supervised193:true,rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
+ if(admin||sub)out.desk195=desk195(v,today())
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(admin)out.retired=v.retired
  if(!admin&&!sub)for(const [s,ids] of Object.entries(v.retired))if(ids.includes(a))out.teams[s]=[a]
@@ -705,6 +741,7 @@ function editar151(e){
 }
 
 function deputyChange(d,r){
+ if(r.op==='hand195')return hand195(d,'subjefe',r)
  if(r.op==='password'){
   const hash=proof(r.pass)
   check(hash!==d.deputy.hash,'Cambia la clave temporal')

@@ -1,15 +1,15 @@
 [Setup]
 AppId=FincaLasVegas.Windows
 AppName=Finca Las Vegas
-AppVersion=1.9.4
-VersionInfoVersion=1.9.4.1
+AppVersion=1.9.5
+VersionInfoVersion=1.9.5.0
 DefaultDirName={localappdata}\Programs\Finca Las Vegas
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DisableDirPage=no
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=FincaLasVegas-1.9.4
+OutputBaseFilename=FincaLasVegas-1.9.5
 SetupIconFile=finca.ico
 UninstallDisplayIcon={app}\Finca.exe
 WizardStyle=modern
