@@ -59,7 +59,7 @@ jobs:
           if ($check.ExitCode) { throw 'installed test' }
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
-          if ((Get-FileHash descargas/FincaLasVegas-1.9.6.apk).Hash -ne '973f7f0e9b87cdca2a02351643b62301541f60eccc9e871fcacb0d2c10d938ba') { throw 'APK' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.6.apk).Hash -ne '2daabed1a5fd412702dc391f9a97515c822019441521746a449414ebd2258d69') { throw 'APK' }
       - name: Conservar el instalador de Windows verificado
         if: inputs.parche_pc
         uses: actions/upload-artifact@v4

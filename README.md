@@ -2,6 +2,10 @@
 
 ## Windows y Android 1.9.6
 
+**Parche visual para Android 1.9.6.** [Descarga el APK](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.6/FincaLasVegas-1.9.6.apk) e instálalo sobre la app actual, sin desinstalarla. Si ya usas la 1.9.6, la búsqueda automática no avisa de este parche porque conserva la versión. Windows y el script de la nube siguen iguales.
+
+El jefe tiene accesos a Recuento rápido y Adelanto en Resumen. La barra inferior mantiene Quincena en el centro. En **Más** están Ajustes, Planillas, Cosecha y Cerrar sesión.
+
 **Revisión de duplicados.** El jefe puede conservar ambas entregas o anular la segunda desde Revisar. El formulario muestra la confirmación dentro de la app y queda abierto tras guardar.
 
 **Adelantos presenciales.** El jefe entra en Resumen o Revisar y el subjefe en Recuento. Ambos pueden pulsar **Registrar adelanto presencial** para anotar efectivo o una recarga ya realizada. Actualiza [Finca.gs](Finca.gs) siguiendo [los pasos de la 1.9.6](NUBE.md). En 26-27 se suma el total confirmado en X de cada trabajador.

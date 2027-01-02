@@ -18,6 +18,7 @@ java -jar ecj.jar -17 -cp sig.jar -d . ../Sign.java
 java -jar ecj.jar -1.8 -proc:none -cp api.jar -d classes ../Main.java ../Poll.java
 java -cp dx.jar com.android.dx.command.Main --dex --output=classes.dex classes
 ./aapt2 compile --dir ../res -o res.zip
-./aapt2 link -I api.jar --manifest ../AndroidManifest.xml -A ../assets -o raw.apk res.zip
+bash ../android/prepare.sh .build/phone-assets
+./aapt2 link -I api.jar --manifest ../AndroidManifest.xml -A phone-assets -o raw.apk res.zip
 zip -q raw.apk classes.dex
 java -cp .:sig.jar Sign

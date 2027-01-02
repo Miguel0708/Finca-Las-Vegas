@@ -14,12 +14,17 @@ public class Main extends Activity{
  @JavascriptInterface public synchronized boolean takeIntro(){boolean show=introPending;introPending=false;return show;}
  @Override protected void onStop(){introPending=false;super.onStop();}
  public void onCreate(Bundle b){
- super.onCreate(b);introPending=(b==null && isTaskRoot());getWindow().setStatusBarColor(0xff73152e);
+ super.onCreate(b);introPending=(b==null && isTaskRoot());getWindow().setStatusBarColor(0xff103d32);getWindow().setNavigationBarColor(0xff103d32);
  w=new WebView(this);setContentView(w);
  WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setBlockNetworkLoads(true);
  w.setWebViewClient(new WebViewClient(){public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){return true;}});
  w.setWebChromeClient(new WebChromeClient());w.addJavascriptInterface(this,"Phone");w.loadUrl("file:///android_asset/index.html");
  if(b==null)w.postDelayed(new Runnable(){public void run(){checkUpdate(false);}},3500);
+ }
+ @Override public void onBackPressed(){
+  w.evaluateJavascript("(function(){var m=document.getElementById('phoneMenu');if(m&&m.open){m.close();return true}return false})()",new ValueCallback<String>(){
+   public void onReceiveValue(String result){if(!"true".equals(result)&&!isFinishing()&&!isDestroyed())Main.super.onBackPressed();}
+  });
  }
  @JavascriptInterface public void copyKey(final String value){if(value.matches("[a-f0-9]{16}"))runOnUiThread(new Runnable(){public void run(){android.content.ClipData clip=android.content.ClipData.newPlainText("Temporal",value);android.os.PersistableBundle flags=new android.os.PersistableBundle();flags.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(flags);((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(clip);}});}
  @JavascriptInterface public String read(){return getPreferences(0).getString("data","null");}
