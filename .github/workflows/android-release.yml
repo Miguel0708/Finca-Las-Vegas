@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       parche_pc:
-        description: Preparar solo el instalador de Windows para revisión
+        description: Actualizar solo el EXE del lanzamiento estable tras verificar la instalación
         type: boolean
         default: false
 permissions:
@@ -41,7 +41,11 @@ jobs:
           $hash = 'd3a215531f29378187f062c38d80a29a63b419f608f7878b741d4da670b022ff'
           if ('${{ inputs.parche_pc }}' -eq 'true') {
             $base = '1.9.4'
-            $hash = '937e5e55a80e1a5829da609b795405865ae9828e5b35550af28f92dcc0ccd623'
+            $release = Invoke-RestMethod "https://api.github.com/repos/Miguel0708/Finca-Las-Vegas/releases/tags/v$base"
+            $digest = ($release.assets | Where-Object name -eq "FincaLasVegas-$base.exe").digest
+            if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Falta la suma de comprobación del instalador actual' }
+            $hash = $digest.Substring(7)
+            "BASE_HASH=$hash" >> $env:GITHUB_ENV
           }
           Invoke-WebRequest "https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v$base/FincaLasVegas-$base.exe" -OutFile dist/previous.exe
           if ((Get-FileHash dist/previous.exe).Hash -ne $hash) { throw "Descarga de $base" }
@@ -56,13 +60,28 @@ jobs:
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
           if ((Get-FileHash descargas/FincaLasVegas-1.9.4.apk).Hash -ne '7f273d60f74914d020723f9d1db313bdb27043d136a9b3280abb09b0a5c01290') { throw 'APK' }
-      - name: Guardar instalador de Windows para revisión
+      - name: Conservar el instalador de Windows verificado
         if: inputs.parche_pc
         uses: actions/upload-artifact@v4
         with:
           name: parche-pc
           path: dist/FincaLasVegas-1.9.4.exe
           if-no-files-found: error
+      - name: Actualizar solamente el instalador de Windows
+        if: inputs.parche_pc
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = 'FincaLasVegas-1.9.4.exe'
+          $repo = 'repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.4'
+          $release = gh api $repo | ConvertFrom-Json
+          if (($release.assets | Where-Object name -eq $exe).digest -ne "sha256:$env:BASE_HASH") { throw 'El EXE cambió durante la compilación' }
+          $newHash = (Get-FileHash "dist/$exe").Hash.ToLower()
+          Write-Host "SHA-256 del instalador de Windows $newHash"
+          gh release upload v1.9.4 "dist/$exe" --clobber
+          if ($LASTEXITCODE) { throw 'Error de publicación en GitHub' }
+          $updated = gh api $repo | ConvertFrom-Json
+          if (($updated.assets | Where-Object name -eq $exe).digest -ne "sha256:$newHash") { throw 'Verifica la descarga del EXE' }
       - name: Adjuntar al lanzamiento existente
         if: inputs.parche_pc == false
         env:
