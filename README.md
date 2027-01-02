@@ -1,19 +1,21 @@
 # Finca Las Vegas
 
-## Windows y Android 1.9.5
+## Windows y Android 1.9.6
 
-**Adelantos presenciales.** El jefe entra en Resumen o Revisar y el subjefe en Recuento. Ambos pueden pulsar **Registrar adelanto presencial** para anotar efectivo o una recarga ya realizada. Actualiza [Finca.gs](Finca.gs) siguiendo [los pasos de la 1.9.5](NUBE.md). En 26-27 se suma el total confirmado en X de cada trabajador.
+**Revisión de duplicados.** El jefe puede conservar ambas entregas o anular la segunda desde Revisar. El formulario muestra la confirmación dentro de la app y queda abierto tras guardar.
+
+**Adelantos presenciales.** El jefe entra en Resumen o Revisar y el subjefe en Recuento. Ambos pueden pulsar **Registrar adelanto presencial** para anotar efectivo o una recarga ya realizada. Actualiza [Finca.gs](Finca.gs) siguiendo [los pasos de la 1.9.6](NUBE.md). En 26-27 se suma el total confirmado en X de cada trabajador.
 
 En Windows, Enter desplaza la lista y resalta al siguiente trabajador en Recuento rápido. Pulsa Guardar jornada al terminar.
 
-[Descargar EXE para Windows 10/11 x64](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.5/FincaLasVegas-1.9.5.exe) · [Ver ambas descargas](https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest)
+[Descargar EXE para Windows 10/11 x64](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.6/FincaLasVegas-1.9.6.exe) · [Ver ambas descargas](https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest)
 
 Ejecuta el instalador EXE con Microsoft Edge WebView2 instalado. En Nube pega la misma URL /exec de Android, guarda e inicia sesión con tu usuario. Si ya tienes nube, evita la primera activación y la importación de datos. Comprueba la quincena antes de editar. La sesión de Windows se guarda cifrada en el perfil del usuario. Cierra sesión si compartes ese perfil. En PC la sincronización y los avisos funcionan mientras la aplicación está abierta.
 
 Desde 1.9.1, al abrir la aplicación se consulta el último lanzamiento estable de GitHub. El trabajador puede pulsar **Buscar actualizaciones** en Resumen, debajo de Sincronizar ahora. El subjefe lo encuentra en Cuenta y el jefe en Ajustes. También está disponible en Nube antes de iniciar sesión. Guarda tus cambios antes de aceptar. Al confirmar se descarga el archivo de tu plataforma y se verifica su SHA-256 con GitHub. Windows inicia el instalador y vuelve a abrir la aplicación. Android además comprueba la firma y requiere confirmación del sistema. Si falla la búsqueda, usa el enlace de descargas. Apps Script se actualiza por separado.
 
 
-[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.9.5.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
+[Descargar APK](https://github.com/Miguel0708/Finca-Las-Vegas/raw/refs/heads/main/descargas/FincaLasVegas-1.9.6.apk) · [Configurar Google Drive](NUBE.md) · [Copiar Apps Script](Finca.gs)
 
 Aplicación para Android 8 o superior con WebView actualizado. Antes de utilizarla con dinero real, valida la instalación, los permisos, la recuperación y las cuentas con dos dispositivos. Requiere la activación descrita en la guía. No contiene registros de la finca.
 

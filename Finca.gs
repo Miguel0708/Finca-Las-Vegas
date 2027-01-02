@@ -111,7 +111,7 @@ function request194(d,e,r,now){
  if(d.manual?.length&&now>=d.manual[0]){
   check(active171(d,now)&&d.teams[key]?.includes(e.id),'Consulta con el jefe tu inscripción en la quincena actual.')
  }
- const count=d.events.filter(v=>v.id===e.id&&v.type==='Adelanto'&&v.status!=='Rechazado'&&
+ const count=d.events.filter(v=>v.id===e.id&&v.type==='Adelanto'&&!['Rechazado','Anulado'].includes(v.status)&&
   (v.kind||'Otro')===kind&&periodKey(v.requested||v.date,d)===key).length
  check(count<(recharge?4:cfg.limit),recharge?'Máximo de 4 recargas por quincena.':'Límite de otros adelantos por quincena.')
  if(recharge){
@@ -125,13 +125,44 @@ function request194(d,e,r,now){
  e.requested=now
 }
 
+// Conserva ambos asientos del libro. Solo el jefe puede decidir cuál fue real.
+function pairs196(d){
+ const times=new Map((d.audit||[]).filter(a=>a.op==='hand195').map(a=>[a.key,Date.parse(a.time)]))
+ const seen=new Map(),pairs=[]
+ for(const e of [...d.events].reverse()){
+  if(e.type!=='Adelanto'||e.status!=='Confirmado'||e.source!=='Presencial')continue
+  const tag=JSON.stringify([e.id,e.date,e.kind,e.c,e.note]),first=seen.get(tag)
+  seen.set(tag,e)
+  if(!first||e.reviewed196)continue
+  const seconds=Math.round((times.get(e.key)-times.get(first.key))/1000)
+  if(seconds>=0&&seconds<=120){
+   const start=active171(d,e.date)||d.calendar?.starts[4]
+   if(!start||e.date<start||e.date>=date130(start,14))continue
+   const total=d.events.filter(v=>v.id===e.id&&v.type==='Adelanto'&&v.status==='Confirmado'&&v.date>=start&&v.date<date130(start,14)).reduce((s,v)=>s+v.c,0)
+   pairs.push({first:first.key,ref:e.key,id:e.id,start,date:e.date,seconds,c:e.c,total})
+  }
+ }
+ return pairs
+}
+function review196(d,r){
+ const pair=pairs196(d).find(p=>p.ref===r.ref&&p.first===r.first&&p.total===r.total)
+ check(pair&&typeof r.cancel==='boolean','La entrega ya cambió. Sincroniza y revisa el historial.')
+ const event=d.events.find(e=>e.key===pair.ref)
+ check(!r.cancel||!d.closes.some(c=>event.date>=c.start&&event.date<=c.end),'Planilla cerrada. No se puede anular.')
+ return {event:{...event,reviewed196:true,status:r.cancel?'Anulado':'Confirmado',
+  reply:r.cancel?'Anulado por el jefe · Segundo registro de prueba o duplicado':'El jefe confirmó dos entregas distintas'}}
+}
+function sheetMessage196(s){
+ return String(s).replace(/!+/g,'').replace(/^Revisa Adelantos de /,'').slice(0,225)
+}
+
 // Solo totales de la quincena para el formulario compartido. El subjefe no
 // recibe salarios, teléfonos, motivos ni los movimientos privados de las cuentas.
 function desk195(d,date){
  const anchor=d.calendar?.starts[4]
  const start=active171(d,date)||(anchor&&date>=anchor&&date<date130(anchor,14)?anchor:null)
  const {min,max,limit}=d.cfg,people={}
- if(!start)return {date,start:null}
+ if(!start)return {date,start:null,revision:196}
  const ids=start===anchor?ordered130(d).filter(u=>u.position!=null).map(u=>u.id):d.teams[start]||[]
  for(const id of ids)people[id]={cash:0,phone:0,open:0}
  const end=date130(start,14)
@@ -141,7 +172,15 @@ function desk195(d,date){
   if(e.status==='Pendiente'||e.status==='Aprobado')row.open++
   if(e.status==='Confirmado'&&e.date>=start&&e.date<end)row[e.kind==='Recarga'?'phone':'cash']+=e.c
  }
- return {date,start,min,max,limit,people}
+ for(const pair of pairs196(d))if(pair.start===start&&people[pair.id])people[pair.id].review=true
+ for(const e of d.events){
+  if(e.source==='Presencial'&&e.type==='Adelanto'&&e.status==='Confirmado'&&e.date===date&&people[e.id]){
+   const row=people[e.id]
+   if(!row.delivered)row.delivered=[]
+   row.delivered.push({kind:e.kind,c:e.c})
+  }
+ }
+ return {date,start,min,max,limit,people,revision:196}
 }
 function hand195(d,actor,r){
  check(actor==='jefe'||actor==='subjefe','Acceso denegado')
@@ -154,6 +193,10 @@ function hand195(d,actor,r){
  check(r.before===row.cash+row.phone&&r.open===row.open,'Los adelantos cambiaron. Sincroniza y revisa las entregas antes de repetir.')
  check(['Otro','Recarga'].includes(r.kind)&&Number.isSafeInteger(r.c)&&r.c>0&&r.c<=1e9,'Verifica el tipo y el monto.')
  const event={key:r.key,id,date,c:r.c,type:'Adelanto',q:0,price:0,by:actor,source:'Presencial'}
+ check(!row.review,'El jefe debe revisar el posible duplicado antes de registrar otra entrega.')
+ const repeat=row.delivered?.some(e=>e.kind===r.kind&&e.c===r.c)
+ check(!repeat||r.another===true,'Ya hay una entrega igual hoy. Verifica si es otra entrega antes de continuar.')
+ if(repeat)event.reviewed196=true
  request194(d,event,r,date)
  event.status='Confirmado'
  return {event}
@@ -171,13 +214,15 @@ function advances194(sh,team,d,start){
  check(new Set(team.map(u=>u.id)).size===team.length,'Hay usuarios duplicados en '+sh.getName())
  const p=props(),key='paid194.'+sh.getSheetId(),last=JSON.parse(p.getProperty(key)||'{}')
  const index=new Map(team.map((u,i)=>[u.id,i+8])),writes=[],errors=[]
+ const pending=new Set(pairs196(d).filter(v=>v.start===start).map(v=>v.id))
  for(const [id,cents] of amounts){
   const row=index.get(id)
   if(!row){errors.push(id+' sin fila');continue}
+  if(pending.has(id)){errors.push('X'+row+' · Posible duplicado. El jefe debe abrir Revisar.');continue}
   const cell=sh.getRange(row,24),value=cell.getValue()
   const before=value===''?0:typeof value==='number'?Math.round(value*100):NaN
-  if(String(sh.getRange(row,3).getValue()).trim()!==team[row-8].name||cell.getFormula()||before!==cents&&before!==(last[id]||0)){
-   errors.push('X'+row+' · comprueba C$ '+(cents/100).toFixed(2));continue
+  if(String(sh.getRange(row,3).getValue()).trim()!==team[row-8].name||cell.getFormula()||(value!==''&&before!==cents&&before!==(last[id]||0))){
+   errors.push('X'+row+' · '+(cell.getFormula()?'Contiene una fórmula':String(sh.getRange(row,3).getValue()).trim()!==team[row-8].name?'El nombre no coincide':'Valor manual diferente')+'. Se conservó la celda. Total en la app C$ '+(cents/100).toFixed(2));continue
   }
   if(before!==cents)writes.push({cell,value,id,cents,row})
   else last[id]=cents
@@ -197,6 +242,7 @@ function advances194(sh,team,d,start){
 function change(d,a,r,fromSheet=false){
  const admin=a==='jefe',now=today(),cfg=d.cfg,find=id=>d.users.find(u=>u.id===id),money=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9
  const open=date=>check(!d.closes.some(c=>date>=c.start&&date<=c.end),'Período cerrado')
+ if(r.op==='review196'){check(admin,'Solo el jefe puede resolver duplicados');return review196(d,r)}
  if(r.op==='hand195')return hand195(d,a,r)
  // Un trabajador puede cambiar su clave y pedir adelantos. Los cortes se cargan desde administración.
  if(!admin)check(r.op==='password'||(r.op==='record'&&r.type==='Adelanto'),'Solo el jefe y el subjefe pueden registrar latas')
@@ -357,6 +403,7 @@ function change(d,a,r,fromSheet=false){
  }
  if(r.op==='close'){
   const {start,end}=r
+  check(!pairs196(d).some(p=>p.date>=start&&p.date<=end),'Resuelve los posibles adelantos duplicados en Revisar antes de cerrar.')
   check(validDate(start)&&validDate(end)&&start<=end&&end<=now,'Fechas inválidas')
   const rows=d.events.filter(e=>e.date>=start&&e.date<=end)
   check(rows.length&&!rows.some(e=>['Pendiente','Aprobado'].includes(e.status)),'Sin movimientos o hay pendientes')
@@ -367,7 +414,7 @@ function change(d,a,r,fromSheet=false){
 }
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['hand195','reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['review196','hand195','reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
  const sub=a==='subjefe'
@@ -405,7 +452,7 @@ function api(r){
   if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
- if(x&&(r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
+ if(x&&(r.op==='review196'||r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
   try{
    check(d.calendar,'Configura Fechas de cosecha')
    if(x.event?.type==='Adelanto'&&d.manual.length)check(active171(d,x.event.date),'No hay quincena para la fecha de entrega')
@@ -413,21 +460,21 @@ function api(r){
    sheetStatus='26-27 actualizado'
   }catch(err){
    sheetStatus='Guardado en la base · 26-27 pendiente'
-   if(admin)sheetStatus+=' · '+err.message.slice(0,160)
+   if(admin)sheetStatus+=' · '+sheetMessage196(err.message)
   }
  }
  const refresh=admin&&r.op==='sync'&&r.refreshSheet===true&&d.roster&&p.getProperty('source130')
  if(refresh){
   try{run150();sheetStatus='26-27 actualizado'}
-  catch(err){sheetStatus='Revisa 26-27 · '+err.message.slice(0,180)}
+  catch(err){sheetStatus='Revisa 26-27 · '+sheetMessage196(err.message)}
  }
- if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+p.getProperty('error151')
+ if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+sheetMessage196(p.getProperty('error151'))
  const v=x||refresh?state():d
  const out={topups194:true,supervised193:true,rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
  if(admin||sub)out.desk195=desk195(v,today())
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
- if(admin)out.retired=v.retired
+ if(admin){out.retired=v.retired;out.review196=pairs196(v)}
  if(!admin&&!sub)for(const [s,ids] of Object.entries(v.retired))if(ids.includes(a))out.teams[s]=[a]
  if(sub){
   const users=[{id:a,name:'Subjefe'},...ordered130(v).filter(z=>z.id!=='jefe').map(({id,name,position,periods,days,hash,temp,off})=>({id,name,position,periods,days,temp:!!temp,enabled:!!hash,off:!!off,canIssue:!hash||!!temp&&!off}))]

@@ -1,3 +1,14 @@
+## 1.9.6 · Revisar adelantos repetidos
+
+1. Haz una copia de seguridad de la planilla y la base privada. En la **base privada**, abre **Extensiones → Apps Script**. Reemplaza el código por [Finca.gs](Finca.gs) y guarda.
+2. En **Implementar → Gestionar implementaciones**, pulsa el lápiz en la aplicación web actual. Selecciona **Nueva versión → Implementar**. Mantén la URL /exec, las propiedades y los activadores. No repitas la activación ni la importación.
+3. En la app 1.9.6, entra como jefe y pulsa **Sincronizar ahora**. Abre **Revisar** antes de volver a registrar dinero. Si dos entregas presenciales tienen el mismo trabajador, fecha, tipo, motivo e importe y se anotaron con un máximo de dos minutos de diferencia, la app pide revisión. No se actualiza X para ese trabajador y período hasta resolverlo.
+4. Si el segundo registro fue de prueba, pulsa **Anular el segundo**. Comprueba nombre, monto y nuevo total y pulsa **Confirmar anulación**. Si el dinero se entregó dos veces, elige **Fueron dos entregas**. Solo el jefe decide. Una planilla cerrada no permite anulaciones.
+5. Comprueba el saldo y la fila correspondiente de la quincena en 26-27. El registro anulado se conserva en el historial, se excluye del saldo y libera su cupo. Para regenerar los informes auxiliares de la base privada puedes usar **Finca → Actualizar informes**. No borres filas de Registro.
+6. La columna X contiene la suma confirmada. Las celdas vacías se restauran desde la base. Si hay fórmulas, nombres distintos o importes manuales que no coinciden, la app conserva esas celdas y avisa. No dupliques una entrega si la base ya la guardó y la planilla quedó pendiente.
+
+En el formulario, revisa el nombre y el total antes de confirmar. Después de guardar se mantiene el trabajador seleccionado y se limpian los campos de la entrega. Para otra persona cambia la selección. Un importe del mismo tipo entregado antes en el día requiere confirmar que es otra entrega.
+
 ## 1.9.5 · Registrar adelantos presenciales
 
 1. Haz una copia de seguridad. Abre la base privada de Finca Las Vegas en Google Sheets. En **Extensiones → Apps Script**, sustituye el código anterior por [Finca.gs](Finca.gs) y guarda.

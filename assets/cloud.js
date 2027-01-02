@@ -156,6 +156,7 @@ function feed(a){
 function dashboard(){
  let u=boss()?db.users[selected]:me,a=rows(u&&u.id),t=totals(a)
  let html=boss()?'<select onchange="selected=Number(this.value);render()"><option value="-1">Toda la finca</option>'+workers().map((x,k)=>'<option value="'+db.users.indexOf(x)+'" '+(selected===db.users.indexOf(x)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>':''
+ if(boss()&&db.review196?.length)html+=card('<b>Posible adelanto duplicado</b>'+btn('Revisar adelantos','tab=1;render()'))
  if(boss())html+=handButton()
  html+='<div class=hero><small>SALDO · NUEVOS REGISTROS</small><strong>'+cash(t.net)+'</strong>'+qty(t.q)+' latas confirmadas · '+cash(t.gross)+'</div>'
  const recharges=sum(a.filter(e=>e.type==='Adelanto'&&e.status==='Confirmado'&&e.kind==='Recarga'),e=>e.c)
@@ -206,6 +207,7 @@ function receive(raw){
    if(!v.retry)r.error=v.error
    save();render();say(v.error+' · Movimiento guardado en el teléfono');return
   }
+  if(['hand195','review196'].includes(r.op))return issue196(v.error+(v.retry?' · Sincroniza y revisa el historial antes de intentar de nuevo.':''))
   if(!quiet)alert(v.error+(v.retry&&db?' · Sincroniza y verifica antes de repetir.':''))
   return
  }
@@ -223,11 +225,11 @@ function receive(raw){
   for(const el of document.querySelectorAll('.picker14'))if(expanded.includes(el.dataset.worker))el.open=true
   scrollTo(0,y)
  }
- if(v.sheetStatus)say(v.sheetStatus)
+ if(v.sheetStatus&&r.op!=='hand195')say(v.sheetStatus)
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.5 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.6 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function updateButton(){
  return btn('Buscar actualizaciones','Phone.updates()',true)
@@ -322,25 +324,78 @@ function configure(){
  let [price,min,max]=['price','min','max'].map(k=>Math.round(Number(val(k))*100))
  send({op:'settings',price,min,max,limit:Number(val('limit')),review:true})
 }
+function confirm196({title,person,amount,caption,info,ok,warning},act){
+ if(pending||$('receipt196'))return
+ const box=document.createElement('dialog')
+ box.id='receipt196'
+ box.setAttribute('aria-labelledby','receiptTitle')
+ box.innerHTML='<div class="receiptTop"><img src="grano.png" alt=""><div><small>FINCA LAS VEGAS</small><h2 id="receiptTitle">'+esc(title)+'</h2></div></div>'+
+ '<div class="receiptBody">'+(person?'<b>'+esc(person.name)+'</b><small>'+person.id+'</small>':'')+
+ (amount!=null?'<strong>'+cash(amount)+'</strong>':'')+'<p>'+esc(caption)+'</p>'+
+ (info||[]).map(([k,v])=>'<div class="receiptLine"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+
+ (warning?'<p class="warning196">'+esc(warning)+'</p>':'')+
+ '<div class="receiptAction">'+(act?'<button class="alt" id="back196">Volver</button>':'')+'<button id="ok196">'+esc(ok||'Entendido')+'</button></div></div>'
+ document.body.append(box)
+ const close=()=>{box.close();box.remove()}
+ box.oncancel=e=>{e.preventDefault();close()}
+ if(act)$('back196').onclick=close
+ $('ok196').onclick=()=>{if(!box.open)return;close();if(act)act()}
+ box.showModal()
+}
+function issue196(caption){
+ confirm196({title:'Revisa la entrega',caption})
+}
+function reviews196(){
+ if(!boss()||!db.review196?.length)return ''
+ return db.review196.map((p,i)=>{
+  const u=db.users.find(u=>u.id===p.id),e=db.events.find(e=>e.key===p.ref)
+  return card('<small>REVISIÓN DE ADELANTOS · '+p.date+'</small><h2>¿Se registró dos veces?</h2><b>'+esc(u.name)+' · '+p.id+'</b><p>Dos registros de '+cash(p.c)+' con '+p.seconds+' segundos de diferencia.</p><p>'+esc(e.note)+'</p><div class="handTotals">Total de la quincena · '+cash(p.total)+'<b>Sin el segundo · '+cash(p.total-p.c)+'</b></div>'+btn('Anular el segundo','resolve196('+i+',true)')+btn('Fueron dos entregas','resolve196('+i+',false)',true))
+ }).join('')
+}
+function resolve196(i,cancel){
+ if(!boss()||pending)return
+ const p=db.review196[i],u=db.users.find(u=>u.id===p.id)
+ confirm196({title:cancel?'Anular el segundo':'Conservar ambos',person:u,amount:p.c,
+  caption:cancel?'El primer adelanto se conserva. El segundo quedará anulado en el historial y se devolverá este importe al saldo.':'Confirma solo si hubo dos entregas reales.',
+  info:[['Total de adelantos',cash(p.total)],['Nuevo total en X',cash(p.total-(cancel?p.c:0))]],
+  ok:cancel?'Confirmar anulación':'Conservar ambos'},()=>{
+   send({op:'review196',ref:p.ref,first:p.first,total:p.total,cancel},v=>{
+    render()
+    confirm196({title:cancel?'Registro anulado':'Revisión guardada',person:u,
+     caption:v.sheetStatus||'Sincroniza para comprobar la columna X.',info:[['Adelantos',cash(p.total-(cancel?p.c:0))]]})
+   })
+  })
+}
+function result196(target,message,warning){
+ const banner=$('handResult')
+ if(!banner)return
+ banner.className=warning?'warning196':'success196'
+ banner.innerHTML='<span aria-hidden="true">'+(warning?'!':'✓')+'</span><div>'+message+'</div>'
+ banner.hidden=false
+ if($('handPerson').value!==target)$('handPerson').value=''
+ banner.scrollIntoView({block:'nearest'})
+}
 function handButton(){
  return btn('Registrar adelanto presencial','openHand()')
 }
 function openHand(){
  if(!boss()&&db.id!=='subjefe')return
  const d=db.desk195
- if(!d)return alert('Actualiza Finca.gs a 1.9.5 y sincroniza para registrar entregas.')
- if(!d.start||d.date!==day())return alert('Sincroniza y verifica que el jefe haya iniciado la quincena actual.')
- if(!d.limit)return alert('Los adelantos están desactivados en Ajustes.')
+ if(!d?.revision)return issue196('Actualiza Finca.gs a 1.9.6 y sincroniza antes de registrar entregas.')
+ if(!d.start||d.date!==day())return issue196('Sincroniza y verifica que el jefe haya iniciado la quincena actual.')
+ if(!d.limit)return issue196('Los adelantos están desactivados en Ajustes.')
  const people=periodWorkers(d.start).filter(u=>d.people[u.id])
- if(!people.length)return alert('Agrega trabajadores a la quincena antes de registrar entregas.')
+ if(!people.length)return issue196('Agrega trabajadores a la quincena antes de registrar entregas.')
  const current=boss()&&tab===0?db.users[selected]?.id:null
  screen='hand'
  const options=people.map(u=>'<option value="'+u.id+'" '+(u.id===current?'selected':'')+'>'+esc(u.name)+' · '+u.id+'</option>').join('')
- show(btn('Volver','render()',true)+card('<small>QUINCENA DESDE '+d.start+'</small><h2>Adelanto presencial</h2><label>Trabajador<select id="handPerson" onchange="handFields()"><option value="">Selecciona a quién le entregaste</option>'+options+'</select></label><div id="handBody"></div>'))
+ show(btn('Volver','render()',true)+card('<small>QUINCENA DESDE '+d.start+'</small><h2>Adelanto presencial</h2><div id="handResult" role="status" hidden></div><label>Trabajador<select id="handPerson" onchange="handFields(true)"><option value="">Selecciona a quién le entregaste</option>'+options+'</select></label><div id="handBody"></div>'))
  handFields()
 }
-function handFields(){
+function handFields(changed=false){
+ if(changed)$('handResult').hidden=true
  const d=db.desk195,row=d.people[val('handPerson')]
+ if(row?.review){$('handBody').innerHTML='<p class="warning196">Posible duplicado. El jefe debe revisarlo antes de hacer otra entrega a esta persona.</p>'+(boss()?btn('Revisar adelantos','tab=1;render()'):'');return}
  if(!row){$('handBody').innerHTML='';return}
  $('handBody').innerHTML='<div class="handTotals">Efectivo y otros · '+cash(row.cash)+'<br>Recargas · '+cash(row.phone)+'<b>Total entregado · '+cash(row.cash+row.phone)+'</b></div>'+
  (row.open?'<p role="alert">Hay '+row.open+' solicitud(es) sin resolver. Si es la misma entrega, el jefe debe confirmarla en Revisar para evitar duplicarla.</p>':'')+
@@ -363,26 +418,35 @@ function deliverHand(){
  if(pending||screen!=='hand'||(!boss()&&db.id!=='subjefe'))return
  const d=db.desk195,target=val('handPerson'),u=db.users.find(x=>x.id===target),row=d.people[target]
  const recharge=$('handPhone').checked,c=Math.round($('amount').valueAsNumber*100)
- if(!u||!row||!Number.isSafeInteger(c)||c<d.min||c>d.max||!$('amount').checkValidity())return alert('Revisa el trabajador y el monto permitido.')
+ if(!u||!row||!Number.isSafeInteger(c)||c<d.min||c>d.max||!$('amount').checkValidity())return issue196('Revisa el trabajador y el monto permitido.')
  const r={op:'hand195',date:d.date,start:d.start,target,c,kind:recharge?'Recarga':'Otro',before:row.cash+row.phone,open:row.open}
  if(recharge){
   r.phone=val('phone').replace(/[\s()-]/g,'').replace(/^\+?505(?=\d{8}$)/,'')
-  if(!/^\d{8}$/.test(r.phone))return alert('Escribe un teléfono de Nicaragua de 8 dígitos.')
+  if(!/^\d{8}$/.test(r.phone))return issue196('Escribe un teléfono de Nicaragua de 8 dígitos.')
  }else{
   r.note=val('note')
-  if(!r.note||r.note.length>140)return alert('Escribe un motivo de hasta 140 caracteres.')
+  if(!r.note||r.note.length>140)return issue196('Escribe un motivo de hasta 140 caracteres.')
  }
- const detail=recharge?'Recarga al '+r.phone:'Efectivo'
- if(!confirm('¿Ya realizaste esta entrega?\n'+u.name+' · '+target+'\n'+detail+' · '+cash(c)+'\nTotal de adelantos · '+cash(r.before+c)))return
- send(r,v=>{
-  render()
-  alert('Entrega registrada para '+u.name+' · '+cash(c)+'\nAdelantos de la quincena · '+cash(r.before+c)+'\n'+(v.sheetStatus||'Verifica la sincronización con 26-27.'))
- })
+ const detail=recharge?'Recarga al '+r.phone:'Efectivo · '+r.note
+ const repeat=row.delivered?.some(e=>e.kind===r.kind&&e.c===c)
+ confirm196({title:'Confirmar entrega',person:u,amount:c,caption:detail,
+  info:[['Adelantos previos',cash(r.before)],['Nuevo total en X',cash(r.before+c)]],
+  warning:repeat?'Ya hay una entrega del mismo tipo e importe hoy. Continúa solo si entregaste el dinero otra vez.':'',
+  ok:repeat?'Es otra entrega':'Ya entregué'},()=>{
+   if(repeat)r.another=true
+   send(r,v=>{
+    const current=v.desk195?.people?.[target]
+    if(!current||v.desk195.start!==r.start){render();return issue196('Entrega guardada. La quincena cambió. Verifica el registro antes de continuar.')}
+    handFields()
+    const warning=v.sheetStatus!=='26-27 actualizado'
+    result196(target,'<b>'+esc(u.name)+' · '+cash(c)+' guardados</b>Total de adelantos · '+cash(current.cash+current.phone)+'<small>'+esc(v.sheetStatus||'Verifica la hoja')+(warning?' · No vuelvas a registrar esta entrega.':'')+'</small>',warning)
+    if(!warning)$('amount')?.focus({preventScroll:true})
+   })
+  })
 }
-
 function advancePanel(){
  const allowed=db.limit>0
- const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&e.status!=='Rechazado'&&period(e.requested||e.date,2)===period(day(),2)).length
+ const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&!['Rechazado','Anulado'].includes(e.status)&&period(e.requested||e.date,2)===period(day(),2)).length
  const waiting=queued().filter(e=>e.kind==='Recarga'&&!e.error).length
  const controls='<fieldset class="advance-kind"><legend>Tipo de adelanto</legend>'+
  '<label><input type="radio" name="kind" value="Recarga" id="topup" onchange="advanceFields()" '+(!db.topups194?'disabled':'')+'> Recarga</label>'+
@@ -405,7 +469,7 @@ function record(type){
  const c=Math.round(Number(val('amount'))*100),note=recharge?'Recarga · '+phone:val('note')
  if(type==='Adelanto'&&(c<db.min||c>db.max))return alert('Revisa los límites de adelantos.')
  if(recharge){
-  const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&e.status!=='Rechazado'&&period(e.requested||e.date,2)===period(day(),2))
+  const used=rows(db.id).filter(e=>e.type==='Adelanto'&&e.kind==='Recarga'&&!['Rechazado','Anulado'].includes(e.status)&&period(e.requested||e.date,2)===period(day(),2))
   if(used.length+queued().filter(e=>e.kind==='Recarga'&&!e.error).length>=4)return alert('Máximo de 4 recargas por quincena.')
  }
  if(!Number.isSafeInteger(c)||c<=0||!note||!$('amount').checkValidity())return alert('Verifica el importe y el motivo.')
@@ -620,11 +684,11 @@ function render(){
  for(const x of queued())if(x.type==='Corte')x.error='Corte antiguo sin reenviar · '+x.date+' · '+qty(Number(x.q))+' latas. Verifica con el jefe antes de descartarlo.'
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
- const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
- show((boss()&&!db.desk195?'<article role="alert"><b>Actualiza Finca.gs a 1.9.5</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?reviews196()+handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
+ show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.6</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
- if(session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
+ if($('receipt196')||session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
  if(queued().some(x=>!x.error&&x.type==='Adelanto'))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
 }

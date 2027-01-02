@@ -16,5 +16,28 @@ progress{accent-color:#8a1e3b}
 @media screen{.dock{background:#103f31}.dock button{background:#901e3e;color:white;box-shadow:inset 0 0 0 1px #df9a99}.dock button.alt{background:#1d523f;box-shadow:none}.dock.sub{grid-template-columns:repeat(3,1fr)}}
 .advance-kind{display:flex;gap:10px;flex-wrap:wrap;border:0;padding:0;margin:12px 0;min-width:0}.advance-kind legend{font-weight:700;margin-bottom:5px}.advance-kind label{flex:1;min-width:112px;display:flex;align-items:center;gap:7px;background:#edf3ec;border:1px solid #ccddd3;padding:11px;border-radius:12px;cursor:pointer}.advance-kind label:has(:checked){background:#103e30;color:white}.advance-kind input{width:17px;height:17px;margin:0;accent-color:#be7145}
 @media screen{.handTotals{padding:14px 16px;border-radius:12px;background:#eef5ee;color:#123f32;margin:14px 0}.handTotals b,#handTotal{display:block;color:#791c38;margin-top:8px}#handPerson{width:100%}#handBody [role=alert]{background:#ffedcb;padding:12px;border-radius:10px;color:#552712}}
+@media screen{
+#receipt196{width:min(416px,calc(100vw - 28px));max-height:90vh;border:0;border-radius:22px;box-shadow:0 24px 80px #0c241c55;padding:0;color:#163e32;background:#fffdf8;overflow:auto;overscroll-behavior:contain;animation:receiptIn .19s ease-out}
+#receipt196::backdrop{background:#071d19a8;backdrop-filter:blur(3px)}
+@keyframes receiptIn{from{transform:translateY(12px) scale(.97);opacity:.3}}
+.receiptTop{display:flex;gap:14px;align-items:center;background:linear-gradient(115deg,#103b31,#1d5942);padding:20px 22px;color:#fffbee}
+.receiptTop img{width:54px;height:54px;object-fit:contain;background:#fff5dc;border-radius:50%;padding:5px}
+.receiptTop small{font-size:10px;letter-spacing:2px;color:#efc38a}
+.receiptTop h2{font:700 23px Georgia;color:inherit;margin:4px 0}
+.receiptBody{padding:22px;text-align:center;overflow-wrap:anywhere}
+.receiptBody>b{font-size:19px;display:block}
+.receiptBody small,.receiptBody p{color:#6b6058;margin:4px 0 16px}
+.receiptBody strong{display:block;font:700 34px Georgia;color:#871e3e}
+.receiptLine{border-top:1px dashed #ded3c1;padding:10px 0;display:flex;justify-content:space-between;gap:10px;text-align:left;font-size:15px;font-variant-numeric:tabular-nums}
+.receiptAction{display:flex;gap:9px;margin-top:18px}
+#receipt196 button{min-width:0;flex:1.6;padding:13px 8px;margin:0;border-radius:13px;background:#821d3b;color:white;font-size:15px}
+#receipt196 #back196{background:#e9eee7;color:#143c32;flex:1}
+.warning196,.success196{border-radius:14px;padding:14px;background:#fce9c9;color:#64390a;margin:10px 0;overflow-wrap:anywhere}
+#handResult:not([hidden]){display:flex;align-items:center;gap:14px;animation:receiptIn .22s ease-out}
+#handResult b{display:block}
+#handResult span{border-radius:50%;width:34px;line-height:34px;text-align:center;flex:none;background:#fff9;font-size:22px;font-weight:700}
+.success196{background:#dff2e6;color:#12432e}
+@media(prefers-reduced-motion:reduce){#receipt196,#handResult:not([hidden]){animation:none}}
+}
 </style><header><img src=grano.png alt="Finca Las Vegas"><div><small>COSECHA · NICARAGUA</small><h1>Finca Las Vegas</h1></div></header><div id=status></div><main id=root></main>
 <script src="intro.js"></script><script src="cloud.js"></script></html>

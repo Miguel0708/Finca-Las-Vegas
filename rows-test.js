@@ -211,9 +211,56 @@ assert.equal(summary195.cash,20000)
 request(carla,'Recarga',1000)
 request(carla,'Recarga',1000)
 assert.throws(()=>ctx.deputyChange(d,{...atDesk,before:27500,open:2,kind:'Recarga',phone:'88887777'}),/4 recargas/)
-assert.equal(ctx.deputyChange(d,{...atDesk,before:27500,open:2}).event.kind,'Otro')
+assert.throws(()=>ctx.deputyChange(d,{...atDesk,before:27500,open:2}),/entrega igual/)
+assert.equal(ctx.deputyChange(d,{...atDesk,before:27500,open:2,another:true}).event.kind,'Otro')
 assert.equal(ctx.change(d,'jefe',{...atDesk,target:otherId,kind:'Recarga',phone:'88887777'}).event.kind,'Recarga')
 console.log('OK entrega presencial, recargas, solicitudes, filas, saldo, cupos, permisos y concurrencia')
+// Dos entregas iguales de la versión anterior, una celda vacía y una marca de sincronización anterior.
+const duplicatedId=d.teams[start][7],slot=15
+const event196={...cash195,id:duplicatedId,key:'first196',c:50000}
+const test196={...event196,key:'second196'}
+d.events.unshift(test196,event196)
+d.audit=[{key:'second196',op:'hand195',time:'2027-01-10T13:00:32.000Z'},{key:'first196',op:'hand195',time:'2027-01-10T13:00:00.000Z'}]
+const pair196=ctx.pairs196(d)[0]
+assert.equal(pair196.seconds,32)
+assert.equal(pair196.total,100000)
+assert.equal(ctx.desk195(d,atDesk.date).people[duplicatedId].review,true)
+const xCache=JSON.parse(props['paid194.192'])
+xCache[duplicatedId]=50000
+props['paid194.192']=JSON.stringify(xCache)
+assert.throws(sync,/duplicado/)
+assert.equal(row(slot)[23],'')
+const fix196={op:'review196',...pair196,cancel:true}
+assert.throws(()=>ctx.change(d,ana,fix196))
+assert.throws(()=>ctx.deputyChange(d,fix196))
+assert.throws(()=>ctx.change(d,'jefe',{...fix196,ref:'first196'}))
+assert.throws(()=>ctx.change(d,'jefe',{...fix196,total:10}))
+d.closes.push({start,end:'2027-01-10'})
+assert.throws(()=>ctx.change(d,'jefe',fix196),/cerrada/)
+d.closes.pop()
+const keep=ctx.change(d,'jefe',{...fix196,cancel:false}).event
+assert.equal(keep.status,'Confirmado')
+assert.equal(ctx.pairs196({...d,events:[keep,event196]}).length,0)
+const change196=ctx.change(d,'jefe',fix196).event
+assert.equal(change196.key,'second196')
+assert.equal(change196.status,'Anulado')
+Object.assign(test196,change196)
+assert.equal(ctx.pairs196(d).length,0)
+assert.equal(ctx.balance(d.events,duplicatedId).advance,50000)
+assert.throws(()=>ctx.change(d,'jefe',fix196))
+sync();sync()
+assert.equal(row(slot)[23],500)
+assert.equal(row(slot)[24],'=RC[-1]')
+row(slot)[23]=450
+assert.throws(sync,/Valor manual/)
+assert.equal(row(slot)[23],450)
+row(slot)[23]='=100+200'
+assert.throws(sync,/fórmula/)
+assert.equal(row(slot)[23],'=100+200')
+row(slot)[23]=''
+sync()
+assert.equal(row(slot)[23],500)
+console.log('OK repetición, anulación auditada, conservación de saldo y escritura de X')
 d.manual.push('2027-01-11')
 d.teams['2027-01-11']=[ana]
 ctx.Utilities.formatDate=()=>'2027-01-11'

@@ -17,6 +17,12 @@ with sync_playwright() as pw:
  """+Path('Finca.gs').read_text()+"""
  window.loadPast=blocks=>log.push(['test','jefe','calendario','test',JSON.stringify(detalle131(state(),blocks,['2026-10-05','2026-10-12','2026-11-16','2026-11-23','2026-11-30','2026-12-07']))])
  window.periodFixture=()=>log.push(['test','jefe','period171','test171',JSON.stringify({period171:{start:'2026-12-14',ids:[]}})])
+ window.repeatFixture=()=>{
+  const a=state().events.find(e=>e.source==='Presencial'&&e.kind==='Otro'&&e.id==='cafe002')
+  const key='e'.repeat(32)
+  const t=Date.parse(log.find(x=>x[3]===a.key)[0])
+  log.push([new Date(t+32000).toISOString(),'subjefe','hand195',key,JSON.stringify({event:{...a,key}})])
+ }
  window.post=r=>doPost({postData:{contents:r}})
  }""")
  errors=[]
@@ -145,7 +151,7 @@ with sync_playwright() as pw:
  assert w("!document.getElementById('q') && !document.body.innerText.includes('Registrar corte')")
  w("record('Corte');quick();dailyForm();editCell(0,0)")
  assert w('queued().length===0 && !pending')
- for op in ['hand195','record','daily','fast','correct','settings','decide','archive','replace','import']:
+ for op in ['review196','hand195','record','daily','fast','correct','settings','decide','archive','replace','import']:
   req=w("JSON.stringify({op:'"+op+"',type:'Corte',id:db.id,target:db.id,date:day(),price:8500,q:3.25,before:0,list:[{id:db.id,q:3.25,before:0,price:8500}],token:db.token,key:key()})")
   assert 'Acceso denegado' in json.loads(server.evaluate('r=>post(r)',req))['error'],op
  w("session.queue.push({id:db.id,key:key(),op:'record',type:'Corte',q:3.25,c:27625,date:day()});render();flush()")
@@ -184,14 +190,24 @@ with sync_playwright() as pw:
   assert sub("db.events.some(e=>e.id==='cafe003'&&e.q===1.25)")
   send(sub,"quick();cafe003.value='0';cafe003.oninput();saveFast()")
   assert sub("document.body.innerText.includes('Registrar adelanto presencial')")
-  r=send(sub,"openHand();handPerson.value='cafe002';handFields();amount.value='50';note.value='Comida';deliverHand()")
+  r=send(sub,"openHand();handPerson.value='cafe002';handFields();amount.value='50';note.value='Comida';deliverHand();$('ok196').click()")
+  assert sub("screen==='hand' && $('handPerson').value==='cafe002' && !val('amount') && !val('note') && !$('handResult').hidden")
   assert sub("db.desk195.people.cafe002.cash===5000 && db.events.every(e=>e.type==='Corte')")
   assert json.loads(server.evaluate('r=>post(r)',r))['desk195']['people']['cafe002']['cash']==5000
   send(a,'flush(true)')
-  send(a,"tab=1;render();openHand();handPerson.value='cafe002';handFields();handPhone.click();amount.value='25';phone.value='8888-7777';deliverHand()")
+  send(a,"tab=1;render();openHand();handPerson.value='cafe002';handFields();handPhone.click();amount.value='25';phone.value='8888-7777';deliverHand();$('ok196').click()")
   assert a("db.desk195.people.cafe002.phone===2500 && totals(rows('cafe002')).advance===7500")
   send(w,'flush(true)')
   assert w("!db.desk195 && !db.events.some(e=>e.id==='cafe002')")
+  server.evaluate('()=>window.repeatFixture()')
+  send(a,'flush(true)')
+  assert a("db.review196.length===1 && db.review196[0].seconds===32 && reviews196().includes('Anular el segundo')")
+  a("tab=1;render();resolve196(0,true)")
+  assert a("!pending && $('receipt196').open && $('receipt196').textContent.includes('75.00')")
+  submitted=send(a,"$('ok196').click()")
+  a("$('ok196').click()")
+  assert a("db.review196.length===0 && totals(rows('cafe002')).advance===7500 && rows('cafe002').filter(e=>e.status==='Anulado').length===1")
+  assert json.loads(server.evaluate('r=>post(r)',submitted))['desk195']['people']['cafe002']['cash']==5000
   send(a,"manageDeputy(true)")
   req=sub("JSON.stringify({id:db.id,token:db.token,op:'sync'})")
   assert 'error' in json.loads(server.evaluate('r=>post(r)',req))

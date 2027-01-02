@@ -13,7 +13,7 @@ static class Updates {
  const string Repo="Miguel0708/Finca-Las-Vegas";
  static readonly HttpClient http=new();
  static bool busy;
- static Updates(){http.DefaultRequestHeaders.UserAgent.ParseAdd("FincaLasVegas/1.9.5");}
+ static Updates(){http.DefaultRequestHeaders.UserAgent.ParseAdd("FincaLasVegas/1.9.6");}
  internal static bool Newer(string tag,Version current)=>
   Regex.IsMatch(tag,@"\Av[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}\z") && Version.Parse(tag.Substring(1))>current;
  internal static async Task Check(Form owner,bool manual){

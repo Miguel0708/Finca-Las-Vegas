@@ -75,7 +75,7 @@ with sync_playwright() as pw:
 
   p.evaluate("""()=>{
    tab=0;pending=null;session.queue=[];document.body.classList.remove('wait')
-   db.desk195={date:day(),start:fortnightStart(day()),min:100,max:50000,limit:2,
+   db.desk195={revision:196,date:day(),start:fortnightStart(day()),min:100,max:50000,limit:2,
     people:{cafe101:{cash:20000,phone:0,open:0},cafe102:{cash:0,phone:0,open:0}}}
    render()
   }""")
@@ -90,5 +90,28 @@ with sync_playwright() as pw:
   p.locator('#phone').fill('88887777')
   assert '250.25' in p.locator('#handTotal').inner_text()
   p.get_by_text('Confirmar entrega',exact=True).click()
+  assert p.locator('#receipt196').is_visible() and p.evaluate('!pending')
+  p.locator('#back196').click()
+  assert p.locator('#amount').input_value()=='50.25'
+  p.get_by_text('Confirmar entrega',exact=True).click()
+  p.locator('#ok196').click()
   assert p.evaluate("pending.r.op==='hand195' && pending.r.before===20000 && pending.r.c===5025 && pending.r.target==='cafe101' && pending.r.kind==='Recarga'")
+  p.evaluate("""()=>{
+   const v=JSON.parse(JSON.stringify(db))
+   v.desk195.people.cafe101.phone=5025
+   v.desk195.people.cafe101.delivered=[{kind:'Recarga',c:5025}]
+   v.sheetStatus='26-27 actualizado'
+   receive(JSON.stringify(v))
+  }""")
+  assert p.locator('#handPerson').input_value()=='cafe101' and not p.locator('#amount').input_value()
+  assert '250.25' in p.locator('#handResult').inner_text()
+  p.locator('#handPhone').click()
+  p.locator('#amount').fill('50.25')
+  p.locator('#phone').fill('88887777')
+  p.get_by_text('Confirmar entrega',exact=True).click()
+  assert p.locator('#ok196').inner_text()=='Es otra entrega'
+  p.keyboard.press('Escape')
+  assert p.evaluate('!pending')
+  p.locator('#handPerson').select_option('cafe102')
+  assert not p.locator('#amount').input_value() and not p.locator('#handResult').is_visible()
   print('OK adelanto presencial',role)
