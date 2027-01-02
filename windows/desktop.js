@@ -25,7 +25,20 @@
  }
  bridge.addEventListener('message',e=>receive(e.data))
  document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.id==='pass')e.target.closest('article')?.querySelector('button')?.click()
+  if(e.key!=='Enter')return
+  // El recuento ya cambió el foco. Mantén la siguiente fila a la misma altura,
+  // dejando espacio para la barra de Guardar jornada.
+  if(e.target.matches('input.fast')){
+   const active=document.activeElement
+   if(active===e.target||!active.matches('input.fast'))return
+   const previous=e.target.closest('.picker').getBoundingClientRect()
+   const next=active.closest('.picker').getBoundingClientRect()
+   const bottom=document.querySelector('.sticky').getBoundingClientRect().top
+   const top=Math.max(8,Math.min(previous.top,bottom-next.height-12))
+   window.scrollBy(0,next.top-top)
+   return
+  }
+  if(e.target.id==='pass')e.target.closest('article')?.querySelector('button')?.click()
  })
  const root=document.querySelector('main')
  // Se reutilizan las acciones autorizadas por la vista de cada perfil.

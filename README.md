@@ -2,6 +2,8 @@
 
 ## Windows y Android 1.9.4
 
+**Parche de Windows para Recuento rápido.** Al pulsar Enter, la lista se desplaza con el cursor y resalta la siguiente persona. Al terminar, pulsa **Guardar jornada**. Si ya tienes la 1.9.4 en PC, guarda la jornada, cierra la app y ejecuta el EXE actualizado sobre tu instalación. Este parche conserva la versión y no genera un aviso de actualización para quienes ya tienen la 1.9.4. Android y Apps Script siguen iguales.
+
 **Recargas y adelantos por trabajador.** En 26-27, la columna X muestra el total entregado a cada trabajador en la quincena. Solo el jefe y el subjefe registran latas. Actualiza también [Finca.gs](Finca.gs) según [las instrucciones para 1.9.4](NUBE.md). El instalador por sí solo no cambia Google Sheets.
 
 [Descargar EXE para Windows 10/11 x64](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.4/FincaLasVegas-1.9.4.exe) · [Ver ambas descargas](https://github.com/Miguel0708/Finca-Las-Vegas/releases/latest)

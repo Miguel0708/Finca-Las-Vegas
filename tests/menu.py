@@ -43,3 +43,32 @@ with sync_playwright() as pw:
  p.get_by_text('Enviar solicitud').click()
  assert p.evaluate("pending.r.kind==='Recarga' && pending.r.c===2500 && pending.r.phone==='88887777'")
  print('OK menú, Quincena, actualizaciones y solicitud')
+
+ # Recuento en una ventana pequeña y en pantalla completa, sin guardar la jornada.
+ for role,width,height in [('jefe',900,540),('subjefe',1440,900)]:
+  p.set_viewport_size({'width':width,'height':height})
+  p.evaluate("""role=>{
+   const crew=Array.from({length:80},(_,i)=>({id:'cafe'+(100+i),name:'Persona '+(i+1)}))
+   db={...db,id:role,release:150,users:[{id:role,name:role},...crew]}
+   me=db.users[0]
+   quick(new Date(day()).getUTCDay()===0?shiftDate(day(),-1):day())
+  }""",role)
+  assert p.locator('.fast').count()==80
+  p.locator('.fast').first.focus()
+  for i in range(80):
+   if i%3!=1:
+    p.keyboard.insert_text('2.25')
+   before=p.evaluate('scrollY')
+   p.keyboard.press('Enter')
+   if i==79:
+    assert p.evaluate("!document.activeElement.matches('.fast')")
+    break
+   state=p.evaluate("""()=>{
+    const next=document.activeElement, row=next.closest('.picker').getBoundingClientRect()
+    return [next.id,scrollY,row.top,row.bottom,document.querySelector('.sticky').getBoundingClientRect().top]
+   }""")
+   assert state[0]=='cafe'+str(101+i) and state[2]>=0 and state[3]<=state[4], (i,state)
+   if i<50:
+    assert 20<state[1]-before<120,(i,before,state)
+  assert p.evaluate("fastList().length===53 && fastList().every(x=>x.q===2.25)")
+  print('OK Enter en recuento de 80 personas',role)

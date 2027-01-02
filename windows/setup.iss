@@ -2,6 +2,7 @@
 AppId=FincaLasVegas.Windows
 AppName=Finca Las Vegas
 AppVersion=1.9.4
+VersionInfoVersion=1.9.4.1
 DefaultDirName={localappdata}\Programs\Finca Las Vegas
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

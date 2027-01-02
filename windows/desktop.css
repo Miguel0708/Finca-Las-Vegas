@@ -39,5 +39,7 @@ tr:hover td{background:#f2f6ed}
 .week .scroll{max-height:66vh}
 .picker{grid-template-columns:1fr 145px;padding:1px 14px}
 .picker:nth-child(even){background:#f6f8f4}
+#root .picker:focus-within{background:#fff1d6;box-shadow:inset 4px 0 #8a2040}
+#root .picker:focus-within label{color:#701938;font-weight:650}
 .sticky{display:flex;align-items:center;justify-content:space-between;padding:8px 22px}
 }
