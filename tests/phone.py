@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.add_init_script("""Date.now=()=>Date.parse('2027-01-02T16:00:00Z');window.Phone={address:()=>'https://example.invalid',cache:()=>null,read:()=>null,store:()=>true,takeIntro:()=>false,updates:()=>{},call:s=>window.request=s}""")
+ p.add_init_script("""Date.now=()=>Date.parse('2027-01-02T16:00:00Z');window.Phone={readCounts:()=>window.localCounts||'[]',writeCounts:s=>{window.localCounts=s;return true},address:()=>'https://example.invalid',cache:()=>null,read:()=>null,store:()=>true,takeIntro:()=>false,updates:()=>{},call:s=>window.request=s}""")
  def route(r):
   path=folder/r.request.url.split('/')[-1]
   if path.is_file(): r.fulfill(path=path)

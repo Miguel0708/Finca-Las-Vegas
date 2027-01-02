@@ -1,5 +1,7 @@
-name: Verificar parche de Android 1.9.6
-on: workflow_dispatch
+name: Verificar parche de Android 1.9.7
+on:
+  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -31,19 +33,19 @@ jobs:
           timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           sleep 8
           adb shell input keyevent 82
-          git show d450f15210b0a47ecf16e0dacb14eea647d8b0ad:descargas/FincaLasVegas-1.9.6.apk > /tmp/anterior.apk
-          echo '973f7f0e9b87cdca2a02351643b62301541f60eccc9e871fcacb0d2c10d938ba  /tmp/anterior.apk' | sha256sum -c -
+          git show b796675141f0a60c760fa5b50f5d55e0895f5421:descargas/FincaLasVegas-1.9.7.apk > /tmp/anterior.apk
+          echo '8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8  /tmp/anterior.apk' | sha256sum -c -
           adb install /tmp/anterior.apk
-          adb install -r descargas/FincaLasVegas-1.9.6.apk
+          adb install -r descargas/FincaLasVegas-1.9.7.apk
           adb shell dumpsys package ni.lasvegas.cosecha > /tmp/paquete
-          grep -F 'versionCode=10907' /tmp/paquete
-          grep -F 'versionName=1.9.6' /tmp/paquete
+          grep -F 'versionCode=10909' /tmp/paquete
+          grep -F 'versionName=1.9.7' /tmp/paquete
           adb shell am start -W -n ni.lasvegas.cosecha/.Main
           sleep 7
           for i in {1..10}; do
             adb shell uiautomator dump /sdcard/main.xml || continue
             if adb shell cat /sdcard/main.xml | grep -F 'Acceso a la finca' > /dev/null; then
-              echo 'Parche instalado sobre Android 1.9.6 y acceso visible'
+              echo 'Parche instalado sobre Android 1.9.7 y acceso visible'
               exit 0
             fi
             sleep 2

@@ -51,6 +51,9 @@ public class Main extends Activity{
  n.createNotificationChannel(new NotificationChannel("avisos","Avisos",3));
  n.notify(1,new Notification.Builder(this,"avisos").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Finca Las Vegas").setContentText(msg).build());}
  @JavascriptInterface public void local(final boolean old){w.post(new Runnable(){public void run(){w.loadUrl(old?"file:///android_asset/local.html":"file:///android_asset/index.html");}});}
+ // Archivo independiente para que una pulsación no reescriba toda la base.
+ @JavascriptInterface public String readCounts(){return getSharedPreferences("counts197",0).getString("rows","[]");}
+ @JavascriptInterface public boolean writeCounts(String data){return getSharedPreferences("counts197",0).edit().putString("rows",data).commit();}
  @JavascriptInterface public String cache(){return getSharedPreferences("cloud",0).getString("state","null");}
  @JavascriptInterface public boolean store(String state,String auth,String signal){
   SharedPreferences p=getSharedPreferences("cloud",0);

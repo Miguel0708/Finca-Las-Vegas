@@ -5,7 +5,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1152,'height':680})
  p.on('pageerror',lambda e: print('ERROR',e))
  p.on('dialog',lambda d:d.accept())
- p.add_init_script("""window.saved=JSON.stringify({url:'https://example.invalid'});window.chrome.webview={hostObjects:{sync:{vault:{Read:()=>saved,Save:v=>{saved=v;return true},Hash:()=>''}}},postMessage:v=>window.last=v,addEventListener:()=>{}}""")
+ p.add_init_script("""window.saved=JSON.stringify({url:'https://example.invalid'});window.chrome.webview={hostObjects:{sync:{vault:{ReadCounts:()=>window.localCounts||'[]',WriteCounts:s=>{window.localCounts=s;return true},Read:()=>saved,Save:v=>{saved=v;return true},Hash:()=>''}}},postMessage:v=>window.last=v,addEventListener:()=>{}}""")
  def route(r):
   n=r.request.url.split('/')[-1]
   if n=='index.html':

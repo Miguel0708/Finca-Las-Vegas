@@ -42,8 +42,9 @@ function registry(){
  const found=workers().filter(u=>clean(u.name+' '+u.id).includes(query))
  $('matches').innerHTML=query?found.map(u=>'<p>'+esc(u.name)+' · '+u.id+(inPeriod(u,start)?' · Ya incluido':btn('Agregar a esta quincena',"send({op:'join',target:'"+u.id+"'})",true))+'</p>').join('')+(found.some(u=>clean(u.name)===query)?'':btn('Crear nuevo y agregar','issue(0)')):''
 }
-function quick(date=day()){
+function quick(date=day(),reviewed=false){
  if(!boss()&&db.id!=='subjefe')return
+ if(!countBook)return say('No se pudo leer la copia local. Vuelve a abrir la aplicación.')
  if(db.id==='subjefe'&&date<fortnightStart(day())){
   if($('fastdate'))$('fastdate').value=$('fastdate').defaultValue
   return say('Solo puedes editar la quincena actual')
@@ -54,18 +55,33 @@ function quick(date=day()){
   if($('fastdate'))$('fastdate').value=$('fastdate').defaultValue
   return alert('Selecciona una jornada de lunes a sábado que puedas editar.')
  }
- screen='daily'
  const team=periodWorkers(fortnightStart(date))
+ const draft=myCounts().find(c=>c.date===date)
+ if(draft?.state==='ready'){
+  render()
+  return say('Ya hay una jornada pendiente para esta fecha. Espera el envío antes de volver a editar.')
+ }
+ if(draft){
+  const users=new Map(team.map(u=>[u.id,u]))
+  if(draft.list.some(t=>!users.has(t.id))||draft.add.length&&(!Number.isInteger(db.next197)||draft.start!==activeStart(day()))){
+   render()
+   return say('Cambió la lista o el período. Revisa las cantidades de la copia local antes de descartarla.')
+  }
+  const conflict=draft.list.some(t=>dayCell(users.get(t.id),i,k,monday)!==t.before||boss()&&(rows(t.id).find(e=>e.type==='Corte'&&e.date===date&&e.status==='Confirmado')?.price||db.price)!==t.price)
+  if(!reviewed&&(conflict||draft.state==='review'))return reviewCount(draft.key)
+ }
+ screen='daily'
  show(btn('Volver','back197()',true)+card('<h2>Recuento rápido</h2><input id=fastdate type=date max="'+day()+'" value="'+date+'" onchange="if(dirty197()){this.value=\''+date+'\';say(\'Guarda primero la jornada\')}else quick(this.value)"><aside>Deja en blanco los cortes que no cambian. El contador solo suma lo escrito.</aside>')+card(team.map(u=>{
   const before=dayCell(u,i,k,monday)
   const event=rows(u.id).find(e=>e.type==='Corte'&&e.date===date&&e.status==='Confirmado')
   return '<div class=picker><label for="'+u.id+'">'+esc(u.name)+'<small>'+u.id+'</small></label><input class=fast id="'+u.id+'" type=number min=0 max=1000 step=.25 inputmode=decimal enterkeyhint=next data-before="'+before+'" data-price="'+(event?.price||db.price)+'" placeholder="'+qty(before)+'"></div>'
- }).join('')+additions197(date))+'<article class=sticky><b id=counter></b>'+btn('Guardar jornada','saveFast()')+'</article>')
+ }).join('')+additions197(date))+'<article class=sticky><div><b id=counter></b><small id=draftState role=status></small></div>'+btn('Guardar jornada','saveFast()')+'</article>')
  const inputs=[...document.querySelectorAll('.fast')]
  inputs.forEach((el,n)=>{
-  el.oninput=()=>{el.classList.toggle('changed',!!el.value||el.validity.badInput);count197()}
+  el.oninput=()=>{el.required=false;el.classList.toggle('changed',!!el.value||el.validity.badInput);markAmount(el);count197();draftCount()}
   el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(inputs[n+1])inputs[n+1].focus();else el.blur()}}
  })
+ restoreCount(draft,reviewed)
 }
 function fastList(){
  return [...document.querySelectorAll('.fast.changed')].map(el=>({id:el.id,q:el.valueAsNumber,before:+el.dataset.before,price:+el.dataset.price})).filter(t=>t.before!==t.q)
@@ -79,7 +95,7 @@ function additions197(date){
  if(!Number.isInteger(db.next197))return '<aside>Para añadir trabajadores aquí, actualiza Finca.gs a 1.9.7 en la base privada y sincroniza.</aside>'
  return '<div id="added197"></div><section id="panel197">'+
   '<button class="alt" id="open197" onclick="open197()">＋ Añadir trabajador</button>'+
-  '<div id="search197" hidden><label>Nombre o usuario<input id="query197" type="search" autocomplete="off" maxlength="140" placeholder="Buscar o escribir nombre nuevo" oninput="matches197()"></label>'+
+  '<div id="search197" hidden><label>Nombre o usuario<input id="query197" type="search" autocomplete="off" maxlength="140" placeholder="Buscar o escribir nombre nuevo" oninput="matches197();draftCount()"></label>'+
   '<div id="results197"></div>'+btn('Cancelar','close197()',true)+'</div>'+
   '<aside>Los nombres y las latas se envían juntos a 26-27 al guardar la jornada.</aside></section>'
 }
@@ -94,6 +110,7 @@ function close197(){
  $('results197').textContent=''
  $('open197').hidden=false
  $('search197').hidden=true
+ draftCount()
 }
 function matches197(){
  const q=clean197(val('query197')),results=$('results197')
@@ -127,8 +144,8 @@ function matches197(){
 function added197(){
  return [...document.querySelectorAll('#added197 .picker')].map(el=>el.person)
 }
-function add197(u){
- if(pending||!$('added197')||$('search197').hidden)return
+function add197(u,restore=false){
+ if(pending||!$('added197')||!restore&&$('search197').hidden)return
  const date=val('fastdate')
  const before=u.id?dayCell(u,new Date(date).getUTCDay()-1,-1,period(date,1)):0
  const prior=u.id&&rows(u.id).find(e=>e.date===date&&e.type==='Corte'&&e.status==='Confirmado')
@@ -137,15 +154,21 @@ function add197(u){
  row.person={name:u.name,id:u.id,before,price:prior?.price||db.price}
  row.innerHTML='<div><b>'+esc(u.name)+'</b><small>'+(u.id||'Nuevo registro')+(before?' · Antes '+qty(before):'')+'</small><button class="alt remove197">Quitar</button></div>'+
   '<input type="number" min="0" max="1000" step=".25" inputmode="decimal" class="amount197" aria-label="Latas" placeholder="Latas" required>'
- row.querySelector('button').onclick=()=>{row.remove();count197();matches197()}
+ row.querySelector('button').onclick=()=>{row.remove();count197();matches197();draftCount()}
  $('added197').append(row)
  close197()
  count197()
  const input=row.querySelector('input')
- input.oninput=count197
+ input.oninput=()=>{markAmount(input);count197();draftCount()}
+ if(restore){
+  if(!$('fastdate').reviewed)row.person={...u}
+  input.value=u.raw
+  markAmount(input)
+ }
  input.onkeydown=e=>{
   if(e.key==='Enter'&&input.reportValidity()){e.preventDefault();open197()}
  }
+ if(restore)return
  input.focus()
  row.scrollIntoView({block:'center'})
 }
@@ -160,8 +183,8 @@ function dirty197(){
 }
 function back197(){
  if(pending)return
- if(!dirty197())return render()
- confirm196({title:'Jornada sin guardar',caption:'Vuelve al recuento y pulsa Guardar jornada para enviar los cambios. Si sales ahora se perderán.',ok:'Salir sin guardar'},render)
+ if(dirty197()&&!draftCount())return say('No se pudo guardar el borrador. Revisa el espacio del dispositivo.')
+ render()
 }
 function valid197(){
  const el=[...document.querySelectorAll('.fast.changed,.amount197')].find(x=>!x.validity.valid)
@@ -178,37 +201,213 @@ function valid197(){
  }
  return true
 }
+// Solo las jornadas que el usuario ha cerrado se pueden transmitir.
+// Conservar los valores originales permite detectar ediciones concurrentes.
+const alertCans=30
+let countBook
+try{
+ countBook=JSON.parse(Phone.readCounts())
+ if(!Array.isArray(countBook))throw Error()
+}catch{countBook=null}
+function myCounts(){
+ if(!db||db.temp||!['jefe','subjefe'].includes(db.id))return []
+ return (countBook||[]).filter(c=>c.owner===db.id&&c.origin===Phone.address())
+}
+function storeCount(entry,remove=false){
+ if(!countBook)return false
+ const next=countBook.filter(c=>c.key!==entry.key)
+ if(!remove)next.push(entry)
+ try{
+  if(!Phone.writeCounts(JSON.stringify(next)))return false
+  countBook=next
+  return true
+ }catch{return false}
+}
+function collectCount(){
+ const form=$('fastdate')
+ const inputs=[...document.querySelectorAll('.fast.changed')]
+ const list=inputs.map(el=>({id:el.id,name:db.users.find(u=>u.id===el.id)?.name||el.id,
+  raw:el.value,before:+el.dataset.before,price:+el.dataset.price}))
+ const add=[...document.querySelectorAll('#added197 .picker')].map(row=>({...row.person,raw:row.querySelector('input').value}))
+ return {key:form.reference,owner:db.id,origin:Phone.address(),date:form.defaultValue,start:activeStart(form.defaultValue),
+  state:'draft',list,add,query:$('query197')?.value||''}
+}
+function markAmount(el){
+ const row=el.closest('.picker')
+ let hint=row.querySelector('.highCans')
+ if(el.valueAsNumber>=alertCans){
+  if(!hint){
+   hint=document.createElement('small')
+   hint.className='highCans'
+   row.firstElementChild.append(hint)
+  }
+  hint.textContent='Revisar · '+qty(el.valueAsNumber)+' latas'
+ }else hint?.remove()
+ row.classList.toggle('unusual',!!row.querySelector('.highCans'))
+}
+function draftCount(){
+ const form=$('fastdate')
+ if(!form||form.restoring||pending)return
+ const entry=collectCount(),empty=!entry.list.length&&!entry.add.length&&!entry.query.trim()
+ const ok=storeCount(entry,empty)
+ const status=$('draftState')
+ status.classList.toggle('failed',!ok)
+ status.textContent=!ok?'No se pudo guardar en este dispositivo. Revisa el espacio.':empty?'':'Borrador guardado en este dispositivo'
+ return ok
+}
+function restoreCount(entry,reviewed){
+ const form=$('fastdate')
+ form.reference=entry?.key||key()
+ if(!entry)return
+ form.restoring=true
+ form.reviewed=reviewed
+ for(const t of entry.list){
+  const el=$(t.id)
+  el.value=t.raw
+  el.classList.add('changed')
+  if(!reviewed){
+   el.dataset.before=t.before
+   el.dataset.price=t.price
+  }
+  // Un campo incompleto nunca debe convertirse en cero al reabrir.
+  el.required=!t.raw
+  markAmount(el)
+ }
+ for(const t of entry.add)add197(t,true)
+ if(entry.query&&$('query197')){
+  $('open197').hidden=true
+  $('search197').hidden=false
+  $('query197').value=entry.query
+  matches197()
+ }
+ form.restoring=false
+ count197()
+ $('draftState').textContent='Borrador recuperado · '+entry.date
+}
+function reviewAmounts(date,rows,action){
+ const high=rows.filter(t=>t.q>=alertCans)
+ if(!high.length)return action()
+ confirm196({title:'Revisa las cantidades',caption:date+' · Hay cortes de '+alertCans+' latas o más por persona. Comprueba el decimal.',
+  info:high.map(t=>[t.name,qty(t.q)+' latas']),ok:'Confirmar y guardar'},action)
+ $('back196').textContent='Corregir'
+ $('back196').addEventListener('click',()=>{
+  const el=document.querySelector('.unusual input')
+  if(el){el.focus();el.select();el.scrollIntoView({block:'center'})}
+ })
+}
 function saveFast(){
  if(pending||!boss()&&db.id!=='subjefe'||!valid197())return
- const date=val('fastdate'),list=fastList()
- const inputs=document.querySelectorAll('.amount197')
- const added=added197().map((u,i)=>({...u,q:inputs[i].valueAsNumber}))
- if(!list.length&&!added.length)return say('Sin cambios')
- if([...list,...added].some(t=>!Number.isInteger(t.q*4)||t.q<0||t.q>1000))return alert('Usa 0 o cuartos de lata.')
- if(date!==$('fastdate').defaultValue)return say('Comprueba la fecha de la jornada.')
- if(session.paused)return confirm196({title:'Nube en pausa',caption:'Reanuda la nube para enviar esta jornada.',ok:'Reanudar y guardar'},()=>{session.paused=false;save();saveFast()})
- // Reutilizar la referencia si se perdió la respuesta, sin guardar contraseñas en el borrador.
- const form=$('fastdate')
- const snapshot=JSON.stringify({date,list,added})
- if(form.snapshot!==snapshot){
-  form.snapshot=snapshot
-  form.reference=key()
+ const entry=collectCount()
+ if(entry.date!==val('fastdate'))return say('Comprueba la fecha de la jornada.')
+ for(const row of [...entry.list,...entry.add]){
+  if(!row.raw||!Number.isInteger(+row.raw*4)||+row.raw<0||+row.raw>1000)return say('Usa 0 o cuartos de lata.')
+  row.q=+row.raw
  }
- const r={op:'fast',date,list,key:form.reference}
- if(added.length){
+ entry.list=entry.list.filter(t=>t.before!==t.q)
+ if(!entry.list.length&&!entry.add.length){
+  if(storeCount(entry,true)){render();say('Sin cambios')}else say('Revisa el espacio disponible antes de salir.')
+  return
+ }
+ reviewAmounts(entry.date,[...entry.list,...entry.add],()=>{
+  entry.state='ready'
+  if(!storeCount(entry))return confirm196({title:'No se guardó la jornada',caption:'Revisa el espacio del dispositivo. Conserva esta pantalla abierta y vuelve a guardar.'})
+  render()
+  say('Jornada guardada en el dispositivo · Pendiente de envío')
+  sendCount()
+ })
+}
+function countRequest(entry){
+ const data=t=>({q:t.q,price:t.price,before:t.before})
+ const r={op:'fast',date:entry.date,key:entry.key,list:entry.list.map(t=>({...data(t),id:t.id}))}
+ if(entry.add.length){
   r.op='fast197'
-  r.start=activeStart(date)
+  r.start=entry.start
   let next=db.next197
-  r.add=added.map(({id,name,...t})=>{
-   if(id)return {...t,id}
-   id='cafe'+String(next++).padStart(3,'0')
+  r.add=entry.add.map(t=>{
+   if(t.id)return {...data(t),id:t.id}
+   const id='cafe'+String(next++).padStart(3,'0')
    const temporary=random()
-   return {...t,id,name,temporary,pass:proof(temporary,id)}
+   return {...data(t),id,name:t.name,temporary,pass:proof(temporary,id)}
   })
  }
- $('counter').textContent='Enviando…'
- send(r)
+ return r
 }
+function sendCount(){
+ if(pending||session.paused||screen!=='main'||navigator.onLine===false||!db||db.temp)return false
+ const entry=myCounts().find(c=>c.state==='ready')
+ if(!entry)return false
+ // Las claves temporales se crean al transmitir. Solo se persiste la referencia estable.
+ const r=countRequest(entry)
+ send(r,()=>{
+  if(!storeCount(entry,true)){
+   entry.state='review'
+   entry.error='La base recibió la jornada. No se pudo retirar la copia local.'
+  }
+  render()
+  say('Jornada recibida en la base · '+entry.date)
+  if(myCounts().some(c=>c.state==='ready'))setTimeout(auto,400)
+ },true)
+ return true
+}
+function countFailure(r,v){
+ const entry=myCounts().find(c=>c.key===r.key&&c.state==='ready')
+ if(!entry)return false
+ if(v.error==='Sesión caducada')return false
+ if(v.retry){
+  render()
+  say('Jornada guardada en el dispositivo. Se reintentará la conexión.')
+  return true
+ }
+ if(Number.isInteger(v.next197)&&db.next197!==v.next197){
+  db.next197=v.next197
+  save()
+  render()
+  setTimeout(auto,400)
+  return true
+ }
+ entry.error=v.error
+ entry.state='review'
+ storeCount(entry)
+ render()
+ say('Revisa la jornada del '+entry.date+'. Se conservan las cantidades.')
+ return true
+}
+function countPanel(){
+ if(!db||!['jefe','subjefe'].includes(db.id))return ''
+ if(!countBook)return card('No se pudieron leer los recuentos locales. Conserva los datos de la aplicación.')
+ return myCounts().map(c=>{
+  const draft=c.state==='draft',waiting=c.state==='ready'
+  const label=draft?'Borrador':waiting?'Pendiente de envío':'Revisar jornada'
+  const rows=[...c.list,...c.add]
+  const total=sum(rows,t=>+t.raw||0)
+  const details=rows.map(t=>'<p>'+esc(t.name)+' · <b>'+esc(t.raw||'Sin cantidad')+'</b></p>').join('')
+  const action=waiting?(session.paused?btn('Reanudar nube','pauseCloud()',true):btn('Reintentar ahora','flush(true)',true)):
+   (draft?btn('Continuar recuento',"quick('"+c.date+"')"):btn('Revisar datos',"reviewCount('"+c.key+"')",true))
+  return '<article class="localCount"><small>'+label+' · '+c.date+'</small><details><summary>'+rows.length+' filas · '+qty(total)+' latas</summary>'+details+'</details>'+
+   (c.error?'<aside>'+esc(c.error)+'</aside>':'')+action+
+   (!waiting?btn('Descartar copia local',"dropCount('"+c.key+"')",true):'')+'</article>'
+ }).join('')
+}
+function reviewCount(ref){
+ const c=myCounts().find(x=>x.key===ref)
+ if(!c||c.state==='ready')return
+ screen='review'
+ show(btn('Volver','render()',true)+card('<h2>Comparar jornada · '+c.date+'</h2><aside>'+esc(c.error||'Revisa la lista actual antes de volver a guardar.')+'</aside>'+
+ [...c.list,...c.add].map(t=>{
+  const u=db.users.find(u=>u.id===t.id)
+  const old=u?dayCell(u,new Date(c.date).getUTCDay()-1,db.calendar?.starts.indexOf(period(c.date,1))??-1,period(c.date,1)):null
+  return '<p><b>'+esc(t.name)+'</b><br>Escrito · '+esc(t.raw||'—')+'<br>Última consulta · '+(old===null?'Sin ficha':qty(old))+'</p>'
+ }).join('')+btn('Abrir para corregir',"quick('"+c.date+"',true)")))
+}
+function dropCount(ref){
+ const c=myCounts().find(x=>x.key===ref)
+ if(!c||c.state==='ready')return
+ confirm196({title:'Descartar copia local',caption:'Se perderán las anotaciones locales del '+c.date+'. Los registros de 26-27 se conservan.',ok:'Descartar'},()=>{
+  if(storeCount(c,true))render()
+  else say('No se pudo retirar la copia local.')
+ })
+}
+
 function addControl(u,start){
  if(!manualTeam(start)||!db.teams)return ''
  const n=db.teams[start]?.indexOf(u.id)??-1
@@ -331,11 +530,7 @@ function receive(raw){
  const v=JSON.parse(raw)
  if(v.error){
   say(v.error)
-  if((r.op==='fast197'||r.op==='fast')&&$('counter')){
-   count197()
-   if(r.op==='fast197'&&Number.isInteger(v.next197))db.next197=v.next197
-   if(v.error!=='Sesión caducada')return confirm196({title:'Revisa la jornada',caption:v.error,warning:v.retry?'Si no recibiste respuesta, vuelve a guardar sin modificar los datos. Se comprobará el mismo envío.':''})
-  }
+  if((r.op==='fast197'||r.op==='fast')&&countFailure(r,v))return
   if(v.error==='Sesión caducada'){logout(true);say('Vuelve a entrar. Los envíos pendientes se conservan.');return}
   if(r.op==='record'&&session.queue.includes(r)){
    delete r.token
@@ -622,6 +817,7 @@ function decide(i,accept){
 const queued=()=>session.queue.filter(x=>x.id===db.id&&(!x.origin||x.origin===Phone.address()))
 function flush(manual=false){
  if(session.paused||pending||!db||db.temp)return
+ if(sendCount())return
  const r=queued().find(x=>!x.error&&x.type==='Adelanto'&&x.op==='record')
  if(r)return send(r,()=>{session.queue=session.queue.filter(x=>x.key!==r.key);save();render();flush()},true)
  if(manual)send({op:'sync',refreshSheet:boss()})
@@ -801,14 +997,14 @@ function editCell(index,i,j=0){
  if(raw===null||!raw.trim())return
  const q=Number(raw.trim().replace(',','.'))
  if(!Number.isInteger(q*4)||q<0||q>1000)return alert('Usa 0 o cuartos de lata.')
- if(q!==before)send({op:'correct',target:u.id,date:dated?date:null,col:dated?null:col,q,before,price})
+ if(q!==before)reviewAmounts(dated?date:columns[col],[{name:u.name,q}],()=>send({op:'correct',target:u.id,date:dated?date:null,col:dated?null:col,q,before,price}))
 }
 
 function deputyPanel(){
  const people=workers()
  const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>' +keyControl190(u)+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
  const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(updateButton()+btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+handButton()+btn('Sincronizar ahora','flush(true)',true)+'<aside>Escribe el total del día por trabajador.</aside>')
- show('<small>Subjefe · '+esc(session.last)+'</small>'+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
+ show('<small>Subjefe · '+esc(session.last)+'</small>'+countPanel()+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
 }
 function searchDeputy(value){
  document.querySelectorAll('.entry').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(value.toLowerCase()))
@@ -819,11 +1015,12 @@ function render(){
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
  const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?reviews196()+handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
- show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.7</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?(boss()&&tab===3?'':btn('Nube en pausa · Reanudar','pauseCloud()')):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.7</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?(boss()&&tab===3?'':btn('Nube en pausa · Reanudar','pauseCloud()')):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+countPanel()+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
  if($('receipt196')||session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
- if(queued().some(x=>!x.error&&x.type==='Adelanto'))flush()
+ if(navigator.onLine===false)return
+ if(queued().some(x=>!x.error&&x.type==='Adelanto')||myCounts().some(c=>c.state==='ready'))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
 }
 setInterval(auto,30000);addEventListener('online',auto);document.addEventListener('visibilitychange',auto)

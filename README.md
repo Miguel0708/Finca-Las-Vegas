@@ -2,6 +2,10 @@
 
 ## Windows y Android 1.9.7
 
+**Parche de la 1.9.7.** En Recuento rápido, la app guarda un borrador local y pide revisar los cortes de **30 latas o más por persona y día**. Una jornada cerrada sin internet queda pendiente hasta recuperar la conexión con la app abierta. [Cómo recuperar y enviar una jornada](NUBE.md).
+
+Si ya tienes la 1.9.7 anterior, instala los archivos del lanzamiento sobre la aplicación existente. El número de versión sigue igual, por lo que no aparecerá un aviso de versión nueva. Si tienes 1.9.6, puedes usar Buscar actualizaciones.
+
 **Recuento rápido.** El jefe y el subjefe pueden pulsar **Añadir trabajador** al final de la lista, buscar una ficha o crearla y anotar sus latas. Al terminar, **Guardar jornada** envía los cambios juntos a 26-27. El contador suma solo las cantidades escritas.
 
 **Actualiza [Finca.gs](Finca.gs) una vez** siguiendo [la guía de la nube](NUBE.md). Conserva tu URL y pulsa Sincronizar ahora. [Descargar APK para Android](https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v1.9.7/FincaLasVegas-1.9.7.apk).

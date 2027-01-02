@@ -9,6 +9,7 @@
  }
  window.Phone={
   desktop:true,
+  readCounts:()=>vault.ReadCounts(),writeCounts:s=>vault.WriteCounts(s),
   read:()=>'null',takeIntro:()=>true,enable:()=>{},
   hash:(password,salt)=>vault.Hash(password,salt),
   address:()=>state.url||'',cache:()=>state.cache||'null',

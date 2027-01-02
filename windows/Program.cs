@@ -16,7 +16,11 @@ public class Vault {
  static readonly string file=Path.Combine(dir,"session.dat");
  public string Hash(string password,string salt)=>Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password,Encoding.UTF8.GetBytes(salt),180000,HashAlgorithmName.SHA256,32));
  public string Read()=>File.Exists(file)?Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)):"{}";
- public bool Save(string data){
+ static readonly string counts=Path.Combine(dir,"recuentos.dat");
+ public string ReadCounts()=>File.Exists(counts)?Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(counts),null,DataProtectionScope.CurrentUser)):"[]";
+ public bool WriteCounts(string data)=>WriteFile(counts,data);
+ public bool Save(string data)=>WriteFile(file,data);
+ static bool WriteFile(string file,string data){
   try{
    File.WriteAllBytes(file+".tmp",ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser));
    File.Move(file+".tmp",file,true);

@@ -2,6 +2,10 @@ name: Windows y Android
 on:
   workflow_dispatch:
     inputs:
+      parche_197:
+        description: Verificar y sustituir los dos instaladores en el lanzamiento 1.9.7
+        type: boolean
+        default: false
       parche_pc:
         description: Actualizar solo el EXE del lanzamiento estable tras verificar la instalación
         type: boolean
@@ -9,6 +13,11 @@ on:
 permissions:
   contents: write
 jobs:
+  comprobar_android:
+    if: inputs.parche_197 && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/parche-android.yml
+    permissions:
+      contents: read
   publicar:
     runs-on: windows-latest
     if: github.ref == 'refs/heads/main'
@@ -39,7 +48,7 @@ jobs:
           $dest = "$env:LOCALAPPDATA\Programs\Finca Las Vegas"
           $base = '1.9.6'
           $hash = '30c4e1bfff340d8a28bf51823690bc1defdbf28197e7528a9b54adaad7b407af'
-          if ('${{ inputs.parche_pc }}' -eq 'true') {
+          if ('${{ inputs.parche_pc || inputs.parche_197 }}' -eq 'true') {
             $base = '1.9.7'
             $release = Invoke-RestMethod "https://api.github.com/repos/Miguel0708/Finca-Las-Vegas/releases/tags/v$base"
             $digest = ($release.assets | Where-Object name -eq "FincaLasVegas-$base.exe").digest
@@ -59,16 +68,16 @@ jobs:
           if ($check.ExitCode) { throw 'installed test' }
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
-          if ((Get-FileHash descargas/FincaLasVegas-1.9.7.apk).Hash -ne '8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8') { throw 'APK' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.7.apk).Hash -ne 'cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5') { throw 'APK' }
       - name: Conservar el instalador de Windows verificado
-        if: inputs.parche_pc
+        if: inputs.parche_pc || inputs.parche_197
         uses: actions/upload-artifact@v4
         with:
           name: parche-pc
           path: dist/FincaLasVegas-1.9.7.exe
           if-no-files-found: error
       - name: Actualizar solamente el instalador de Windows
-        if: inputs.parche_pc
+        if: inputs.parche_pc && !inputs.parche_197
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,10 +92,43 @@ jobs:
           $updated = gh api $repo | ConvertFrom-Json
           if (($updated.assets | Where-Object name -eq $exe).digest -ne "sha256:$newHash") { throw 'Verifica la descarga del EXE' }
       - name: Adjuntar al lanzamiento existente
-        if: inputs.parche_pc == false
+        if: inputs.parche_pc == false && inputs.parche_197 == false
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $draft = gh release view v1.9.7 --json isDraft,targetCommitish | ConvertFrom-Json
           if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA) { throw 'Revisa el borrador del lanzamiento' }
           gh release upload v1.9.7 dist/FincaLasVegas-1.9.7.exe descargas/FincaLasVegas-1.9.7.apk
+
+  parche:
+    if: inputs.parche_197 && github.ref == 'refs/heads/main'
+    needs: [publicar, comprobar_android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: parche-pc
+          path: dist
+      - name: Publicar los dos instaladores comprobados sobre 1.9.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.7
+          gh api "$repo" > before.json
+          jq -e '.id==507570673 and (.draft==false) and (.prerelease==false)' before.json
+          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.exe" and .digest=="sha256:40eb885242da3f9fbfd95d8a670e0b26507a8a5f0281995721133decf6f02e69")' before.json >/dev/null
+          jq -e '.assets[]|select(.name=="FincaLasVegas-1.9.7.apk" and .digest=="sha256:8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8")' before.json >/dev/null
+          apk=descargas/FincaLasVegas-1.9.7.apk
+          exe=dist/FincaLasVegas-1.9.7.exe
+          echo "cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5  $apk" | sha256sum -c -
+          sha256sum "$exe"
+          gh release upload v1.9.7 "$exe" "$apk" --clobber
+          gh api "$repo" > after.json
+          for f in "$exe" "$apk"; do
+            digest=$(jq -r --arg name "$(basename "$f")" '.assets[]|select(.name==$name)|.digest' after.json)
+            test "$digest" = "sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+          done

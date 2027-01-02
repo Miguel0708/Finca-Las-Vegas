@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  def client():
   p=b.new_page(viewport={'width':375,'height':780})
   p.on('pageerror',lambda e: errors.append(str(e)))
-  p.add_init_script("""Date.now=()=>Date.parse('2026-12-23T18:00:00Z');let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={updates:()=>window.updatePressed=true,address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
+  p.add_init_script("""Date.now=()=>Date.parse('2026-12-23T18:00:00Z');let stored='null',address='https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaa/exec';window.Phone={readCounts:()=>window.localCounts||'[]',writeCounts:s=>{window.localCounts=s;return true},updates:()=>window.updatePressed=true,address:()=>address,replaceAddress:(url,state)=>{address=url;stored=state;addressResult(true)},cache:()=>stored,read:()=>'null',store:s=>{stored=s;return true},call:r=>window.sent=r,enable:()=>{},configureUrl:()=>true,notice:()=>{},hash:(p,s)=>btoa((p+s).padEnd(32,'x').slice(0,32))};window.alert=x=>window.msg=x;window.confirm=()=>true;window.prompt=()=>''""")
   p.goto('http://127.0.0.1:8872/index.html')
   return p.evaluate
  def send(ev,js):
