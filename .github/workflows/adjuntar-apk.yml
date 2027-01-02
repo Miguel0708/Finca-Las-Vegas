@@ -1,0 +1,21 @@
+name: Adjuntar APK verificado a 1.9.6
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  adjuntar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Completar el lanzamiento existente sin sustituir archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=descargas/FincaLasVegas-1.9.6.apk
+          sha=2daabed1a5fd412702dc391f9a97515c822019441521746a449414ebd2258d69
+          echo "$sha  $apk" | sha256sum -c -
+          gh release upload v1.9.6 "$apk"
+          test "$(gh api repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.6 --jq '.assets[]|select(.name=="FincaLasVegas-1.9.6.apk")|.digest')" = "sha256:$sha"
