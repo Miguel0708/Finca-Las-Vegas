@@ -8,6 +8,7 @@
   return true
  }
  window.Phone={
+  desktop:true,
   read:()=>'null',takeIntro:()=>true,enable:()=>{},
   hash:(password,salt)=>vault.Hash(password,salt),
   address:()=>state.url||'',cache:()=>state.cache||'null',

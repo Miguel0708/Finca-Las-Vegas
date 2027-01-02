@@ -56,27 +56,158 @@ function quick(date=day()){
  }
  screen='daily'
  const team=periodWorkers(fortnightStart(date))
- if(!team.length){render();return say('Lista vacía. El jefe debe agregar trabajadores en Equipo.')}
- show(btn('Volver','render()',true)+card('<h2>Recuento rápido</h2><input id=fastdate type=date max="'+day()+'" value="'+date+'" onchange="if(document.querySelector(\'.fast.changed\')){this.value=\''+date+'\';say(\'Guarda primero la jornada\')}else quick(this.value)"><aside>Escribe el total diario. Intro pasa a la siguiente persona. Deja en blanco para conservar el valor anterior.</aside>')+card(team.map(u=>{
+ show(btn('Volver','back197()',true)+card('<h2>Recuento rápido</h2><input id=fastdate type=date max="'+day()+'" value="'+date+'" onchange="if(dirty197()){this.value=\''+date+'\';say(\'Guarda primero la jornada\')}else quick(this.value)"><aside>Deja en blanco los cortes que no cambian. El contador solo suma lo escrito.</aside>')+card(team.map(u=>{
   const before=dayCell(u,i,k,monday)
   const event=rows(u.id).find(e=>e.type==='Corte'&&e.date===date&&e.status==='Confirmado')
   return '<div class=picker><label for="'+u.id+'">'+esc(u.name)+'<small>'+u.id+'</small></label><input class=fast id="'+u.id+'" type=number min=0 max=1000 step=.25 inputmode=decimal enterkeyhint=next data-before="'+before+'" data-price="'+(event?.price||db.price)+'" placeholder="'+qty(before)+'"></div>'
- }).join(''))+'<article class=sticky><b id=counter></b>'+btn('Guardar jornada','saveFast()')+'</article>')
+ }).join('')+additions197(date))+'<article class=sticky><b id=counter></b>'+btn('Guardar jornada','saveFast()')+'</article>')
  const inputs=[...document.querySelectorAll('.fast')]
  inputs.forEach((el,n)=>{
-  el.oninput=()=>{el.classList.toggle('changed',!!el.value||el.validity.badInput);$('counter').textContent=fastList().length+' cambios'}
+  el.oninput=()=>{el.classList.toggle('changed',!!el.value||el.validity.badInput);count197()}
   el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(inputs[n+1])inputs[n+1].focus();else el.blur()}}
  })
 }
 function fastList(){
  return [...document.querySelectorAll('.fast.changed')].map(el=>({id:el.id,q:el.valueAsNumber,before:+el.dataset.before,price:+el.dataset.price})).filter(t=>t.before!==t.q)
 }
+function clean197(name){
+ return name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
+}
+function additions197(date){
+ const start=activeStart(date)
+ if(!start||start!==activeStart(day()))return '<aside>Solo se pueden añadir trabajadores en la quincena actual. Comprueba el inicio en Ajustes.</aside>'
+ if(!Number.isInteger(db.next197))return '<aside>Para añadir trabajadores aquí, actualiza Finca.gs a 1.9.7 en la base privada y sincroniza.</aside>'
+ return '<div id="added197"></div><section id="panel197">'+
+  '<button class="alt" id="open197" onclick="open197()">＋ Añadir trabajador</button>'+
+  '<div id="search197" hidden><label>Nombre o usuario<input id="query197" type="search" autocomplete="off" maxlength="140" placeholder="Buscar o escribir nombre nuevo" oninput="matches197()"></label>'+
+  '<div id="results197"></div>'+btn('Cancelar','close197()',true)+'</div>'+
+  '<aside>Los nombres y las latas se envían juntos a 26-27 al guardar la jornada.</aside></section>'
+}
+function open197(){
+ $('open197').hidden=true
+ $('search197').hidden=false
+ $('query197').focus()
+ $('query197').scrollIntoView({block:'center'})
+}
+function close197(){
+ $('query197').value=''
+ $('results197').textContent=''
+ $('open197').hidden=false
+ $('search197').hidden=true
+}
+function matches197(){
+ const q=clean197(val('query197')),results=$('results197')
+ results.textContent=''
+ if(!q)return
+ const people=workers()
+ const matches=people.filter(u=>clean197(u.name+' '+u.id).includes(q))
+ const staged=added197()
+ for(const u of matches.slice(0,8)){
+  const present=$(u.id)||staged.some(t=>t.id===u.id)
+  const b=document.createElement('button')
+  b.className='alt'
+  b.textContent=u.name+' · '+u.id+(present?' · Ya está en la lista':'')
+  b.disabled=!!present
+  b.onclick=()=>add197(u)
+  results.append(b)
+ }
+ if(matches.length>8)results.insertAdjacentHTML('beforeend','<aside>Escribe más letras para filtrar.</aside>')
+ if(people.some(u=>[clean197(u.name),u.id].includes(q)))return
+ if(staged.some(t=>clean197(t.name)===q)){
+  results.insertAdjacentHTML('beforeend','<aside>Ya está en la lista.</aside>')
+  return
+ }
+ const name=val('query197').replace(/\s+/g,' ')
+ if(/^[=+@-]/.test(name))return
+ const b=document.createElement('button')
+ b.textContent='Crear y añadir · '+name
+ b.onclick=()=>add197({name})
+ results.append(b)
+}
+function added197(){
+ return [...document.querySelectorAll('#added197 .picker')].map(el=>el.person)
+}
+function add197(u){
+ if(pending||!$('added197')||$('search197').hidden)return
+ const date=val('fastdate')
+ const before=u.id?dayCell(u,new Date(date).getUTCDay()-1,-1,period(date,1)):0
+ const prior=u.id&&rows(u.id).find(e=>e.date===date&&e.type==='Corte'&&e.status==='Confirmado')
+ const row=document.createElement('div')
+ row.className='picker'
+ row.person={name:u.name,id:u.id,before,price:prior?.price||db.price}
+ row.innerHTML='<div><b>'+esc(u.name)+'</b><small>'+(u.id||'Nuevo registro')+(before?' · Antes '+qty(before):'')+'</small><button class="alt remove197">Quitar</button></div>'+
+  '<input type="number" min="0" max="1000" step=".25" inputmode="decimal" class="amount197" aria-label="Latas" placeholder="Latas" required>'
+ row.querySelector('button').onclick=()=>{row.remove();count197();matches197()}
+ $('added197').append(row)
+ close197()
+ count197()
+ const input=row.querySelector('input')
+ input.oninput=count197
+ input.onkeydown=e=>{
+  if(e.key==='Enter'&&input.reportValidity()){e.preventDefault();open197()}
+ }
+ input.focus()
+ row.scrollIntoView({block:'center'})
+}
+function count197(){
+ const fields=[...document.querySelectorAll('.fast.changed,.amount197')]
+ const valid=fields.filter(t=>t.validity.valid&&t.value)
+ $('counter').textContent=fields.length!==valid.length?'Revisa las latas':valid.length?valid.length+(valid.length===1?' anotación':' anotaciones')+' · '+qty(sum(valid,t=>t.valueAsNumber))+' latas':''
+
+}
+function dirty197(){
+ return !!(document.querySelector('.fast.changed')||added197().length||$('query197')&&val('query197'))
+}
+function back197(){
+ if(pending)return
+ if(!dirty197())return render()
+ confirm196({title:'Jornada sin guardar',caption:'Vuelve al recuento y pulsa Guardar jornada para enviar los cambios. Si sales ahora se perderán.',ok:'Salir sin guardar'},render)
+}
+function valid197(){
+ const el=[...document.querySelectorAll('.fast.changed,.amount197')].find(x=>!x.validity.valid)
+ if(el){
+  el.focus()
+  el.scrollIntoView({block:'center'})
+  el.reportValidity()
+  return false
+ }
+ if($('query197')&&val('query197')){
+  $('query197').focus()
+  $('results197').insertAdjacentHTML('afterbegin','<aside role="alert">Selecciona una ficha, crea el registro o pulsa Cancelar.</aside>')
+  return false
+ }
+ return true
+}
 function saveFast(){
- if(!boss()&&db.id!=='subjefe')return
- const list=fastList()
- if(!list.length)return say('Sin cambios')
- if(list.some(t=>!Number.isInteger(t.q*4)||t.q<0||t.q>1000))return alert('Usa 0 o cuartos de lata.')
- send({op:'fast',date:val('fastdate'),list})
+ if(pending||!boss()&&db.id!=='subjefe'||!valid197())return
+ const date=val('fastdate'),list=fastList()
+ const inputs=document.querySelectorAll('.amount197')
+ const added=added197().map((u,i)=>({...u,q:inputs[i].valueAsNumber}))
+ if(!list.length&&!added.length)return say('Sin cambios')
+ if([...list,...added].some(t=>!Number.isInteger(t.q*4)||t.q<0||t.q>1000))return alert('Usa 0 o cuartos de lata.')
+ if(date!==$('fastdate').defaultValue)return say('Comprueba la fecha de la jornada.')
+ if(session.paused)return confirm196({title:'Nube en pausa',caption:'Reanuda la nube para enviar esta jornada.',ok:'Reanudar y guardar'},()=>{session.paused=false;save();saveFast()})
+ // Reutilizar la referencia si se perdió la respuesta, sin guardar contraseñas en el borrador.
+ const form=$('fastdate')
+ const snapshot=JSON.stringify({date,list,added})
+ if(form.snapshot!==snapshot){
+  form.snapshot=snapshot
+  form.reference=key()
+ }
+ const r={op:'fast',date,list,key:form.reference}
+ if(added.length){
+  r.op='fast197'
+  r.start=activeStart(date)
+  let next=db.next197
+  r.add=added.map(({id,name,...t})=>{
+   if(id)return {...t,id}
+   id='cafe'+String(next++).padStart(3,'0')
+   const temporary=random()
+   return {...t,id,name,temporary,pass:proof(temporary,id)}
+  })
+ }
+ $('counter').textContent='Enviando…'
+ send(r)
 }
 function addControl(u,start){
  if(!manualTeam(start)||!db.teams)return ''
@@ -102,7 +233,7 @@ function listEditor(start){
 }
 function team(){
  const start=fortnightStart(day()),current=periodWorkers(start)
- const summary=manualTeam(start)?card('<h2>Quincena · '+start+'</h2>'+(db.teams?'<b>'+current.length+' registrados</b>'+listEditor(start):'Actualiza Finca.gs a 1.7.0 y sincroniza.')):''
+ const summary=manualTeam(start)?card('<h2>Quincena · '+start+'</h2>'+(db.teams?'<b>'+current.length+' en la lista</b>'+ (current.length?btn('Organizar en Quincena',"tab=6;chooseWeek('date',day())",true):''):'Actualiza Finca.gs a 1.7.0 y sincroniza.')):''
  return (Phone.read()!=='null'&&!db.imported?card(field('previous','Clave del jefe de la versión local','password')+btn('Importar equipo anterior','localTeam()',true)):'')+(workers().some(u=>!u.enabled)?btn('Generar claves de cuentas nuevas','batch()'):'')+card('<h2>Registro de trabajadores</h2><aside>Busca y agrega en el orden de la jornada. Cada quincena empieza con una lista vacía.</aside><label>Buscar o agregar por nombre<input id=name oninput="registry()" placeholder="Nombre y apellido"></label><div id=matches></div>'+(db.imported?'':btn('Importar Cosecha130.json','Phone.choose()',true)))+summary+card('<h2>Registro permanente · '+workers().length+'</h2>'+workers().map((u,k)=>'<details><summary>'+esc(u.name)+' · '+u.id+'</summary>'+addControl(u,start)+(u.off?'Inactivo':'Activo')+historyBox(u)+keyControl190(u)+btn('Generar clave y activar','issue('+db.users.indexOf(u)+')')+btn('Editar nombre','edit('+db.users.indexOf(u)+')',true)+(u.enabled?btn(u.off?'Reactivar':'Desactivar','toggle('+db.users.indexOf(u)+')',true):'')+'</details>').join(''))
 }
 function historyBox(u){if(!u.history)return '';let [a,b,c]=u.history;return '<p><b>Historial · '+qty(a+b+c)+' latas</b></p>Octubre · '+a+' × C$ 130<br>Noviembre · '+b+' × C$ 100<br>Hoja1 · '+c+' × C$ 85<aside>Pagos sin verificar. Excluido del saldo.</aside>'}
@@ -145,7 +276,7 @@ function manualPanel(){
 }
 function settings(){
  const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, adelantos presenciales, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
- return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Efectivo y otros motivos por quincena · 0 desactiva todos los adelantos','number',db.limit,'1')+'<aside>Hasta 4 recargas por trabajador y quincena.</aside>'+btn('Guardar ajustes','configure()')+btn('Activar avisos locales','Phone.enable()',true))
+ return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Efectivo y otros motivos por quincena · 0 desactiva todos los adelantos','number',db.limit,'1')+'<aside>Hasta 4 recargas por trabajador y quincena.</aside>'+btn('Guardar ajustes','configure()')+(Phone.desktop?'':btn('Activar avisos locales','Phone.enable()',true)))
 }
 function feed(a){
  return a.map(e=>{
@@ -172,10 +303,9 @@ function dashboard(){
  })
  return '<small>'+l+' '+start+'</small><b>'+qty(v.q)+' latas · '+cash(v.gross)+'</b><progress max="'+Math.max(1,t.q,v.q)+'" value="'+v.q+'"></progress>'
  }).join('')+'<aside>Bruto del período · Incluye jornadas fechadas de Excel · Semana desde el lunes · El jefe establece el inicio de cada quincena.</aside>')
- if(u)html=individual(u)+html+(u.history?card(historyBox(u)):'')
+ if(u)html=(u.history||u.days?individual(u):'')+html
  if(!u&&db.imported)html+=card('Historial importado · '+qty((db.priorOther||0)+sum(workers(),u=>sum(u.history||[],x=>x)))+' latas<br>Pagos sin verificar')
- if(!boss())html+=card('<b>Mis cortes</b><p>El jefe y el subjefe registran las latas. Si ves una diferencia, avísales para que revisen el recuento.</p>')
- else if(u)html+=card(field('amount','Importe en C$','number')+field('note','Motivo o referencia')+btn('Registrar pago entregado',"record('Pago')")+btn('Aplicar descuento',"record('Descuento')",true))
+ if(boss()&&u)html+=card(field('amount','Importe en C$','number')+field('note','Motivo o referencia')+btn('Registrar pago entregado',"record('Pago')")+btn('Aplicar descuento',"record('Descuento')",true))
  return html+btn('Imprimir o guardar PDF','Phone.printPage()',true)+'<h2>Movimientos</h2>'+feed(a)
 }
 let session=JSON.parse(Phone.cache())||{queue:[]},db=session.db,me,selected=-1,tab=0,pending=null,screen='login'
@@ -201,6 +331,11 @@ function receive(raw){
  const v=JSON.parse(raw)
  if(v.error){
   say(v.error)
+  if((r.op==='fast197'||r.op==='fast')&&$('counter')){
+   count197()
+   if(r.op==='fast197'&&Number.isInteger(v.next197))db.next197=v.next197
+   if(v.error!=='Sesión caducada')return confirm196({title:'Revisa la jornada',caption:v.error,warning:v.retry?'Si no recibiste respuesta, vuelve a guardar sin modificar los datos. Se comprobará el mismo envío.':''})
+  }
   if(v.error==='Sesión caducada'){logout(true);say('Vuelve a entrar. Los envíos pendientes se conservan.');return}
   if(r.op==='record'&&session.queue.includes(r)){
    delete r.token
@@ -229,22 +364,20 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.6 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.7 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function updateButton(){
  return btn('Buscar actualizaciones','Phone.updates()',true)
 }
 function cloudPanel(){
  const url=Phone.address(),paused=session.paused
- return card(updateButton()+'<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b> · Este teléfono'+
-  (db?'<aside>Última conexión · '+esc(session.last)+'</aside>':'')+
+ return card(updateButton()+'<h2>Nube</h2><b>'+(paused?'En pausa':url?'Habilitada':'Sin URL guardada')+'</b>'+
   (paused?'<p>Los envíos y avisos están detenidos.</p>':'')+
   btn(paused?'Reanudar nube':'Pausar nube','pauseCloud()',!paused)+
   '<details'+(paused?' open':'')+'><summary>Cambiar URL de la app web</summary>'+
   '<label>URL de Apps Script<textarea id="cloudUrl" rows="4" style="font:inherit;width:100%;padding:8px" spellcheck="false" autocapitalize="off">'+esc(url)+'</textarea></label>'+
-  '<aside>Usa solo la dirección /exec que verificaste con el jefe. Cambiarla cierra la sesión de este teléfono.</aside>'+
-  btn('Guardar URL y reanudar','replaceCloud()')+'</details>'+
-  (db&&!paused?btn('Probar conexión','flush(true)',true):''))
+  '<aside>Usa solo la dirección /exec que verificaste con el jefe. Cambiarla cierra la sesión de este dispositivo.</aside>'+
+  btn('Guardar URL y reanudar','replaceCloud()')+'</details>')
 }
 function pauseCloud(){
  if(pending)return
@@ -381,7 +514,7 @@ function handButton(){
 function openHand(){
  if(!boss()&&db.id!=='subjefe')return
  const d=db.desk195
- if(!d?.revision)return issue196('Actualiza Finca.gs a 1.9.6 y sincroniza antes de registrar entregas.')
+ if(!d?.revision)return issue196('Actualiza Finca.gs a 1.9.7 y sincroniza antes de registrar entregas.')
  if(!d.start||d.date!==day())return issue196('Sincroniza y verifica que el jefe haya iniciado la quincena actual.')
  if(!d.limit)return issue196('Los adelantos están desactivados en Ajustes.')
  const people=periodWorkers(d.start).filter(u=>d.people[u.id])
@@ -517,7 +650,8 @@ function progress(u){
 }
 function individual(u){
  const p=progress(u)
- return card('<small>COSECHA · '+esc(u.name)+'</small><strong>'+qty(p.all)+' latas</strong><b>'+cash(p.gross)+' de salario bruto acumulado</b><p>Hoja1 · '+qty(p.base)+' latas · '+cash(p.base*8500)+'</p><aside>Incluye octubre, noviembre, Hoja1 y cortes nuevos confirmados. El historial no se suma al saldo por cobrar.</aside>'+
+ return card('<small>COSECHA · '+esc(u.name)+'</small><strong>'+qty(p.all)+' latas</strong><b>'+cash(p.gross)+' de salario bruto acumulado</b>'+
+ (u.history?'<details><summary>Historial importado</summary>'+historyBox(u)+'</details>':'')+
  (u.days?'<details><summary>Jornadas de Hoja1</summary>'+u.days.map((q,i)=>'<p>'+columns[i]+' · '+qty(q)+' latas · '+cash(q*8500)+'</p>').join('')+'</details>':''))
 }
 function grid(head,data){
@@ -528,7 +662,7 @@ function harvest(){
  const archive=list.some(x=>x.u.days),t=totals(db.events)
  let html='<div class=hero><small>LATAS ACUM · COSECHA COMPLETA</small><strong>'+qty(sum(list,x=>x.all)+(db.priorOther||0))+'</strong>'+cash(sum(list,x=>x.gross))+' · Bruto del equipo</div>'+ (db.priorOther?card('El acumulado incluye '+qty(db.priorOther)+' latas de períodos anteriores fuera del equipo actual.'):'')+''
  if(db.format!==130)html+=card('Actualiza la implementación de Finca.gs a 1.3.0 y sincroniza.')
- else html+=btn('Recuento rápido','quick()')+btn('Registrar jornada por trabajador','dailyForm()',true)+(db.roster?'':card('Selecciona Cosecha130.json para usar el orden de Hoja1.'+btn(db.imported?'Eliminar JSON anterior y reemplazar':'Importar Cosecha130.json','Phone.choose()',true)))
+ else html+=((db.release===150)?btn('Recuento rápido','quick()'):btn('Registrar jornada','dailyForm()'))+(db.roster?'':card('Selecciona Cosecha130.json para usar el orden de Hoja1.'+btn(db.imported?'Eliminar JSON anterior y reemplazar':'Importar Cosecha130.json','Phone.choose()',true)))
  html+=card('<h2>Por trabajador</h2><aside>Toca el nombre para consultar su ficha. Desliza para ver todas las columnas.</aside>'+grid(['Nombre','Hoja1','Nuevas','Acum.','Bruto acum.'],list.map(x=>['<button class=link onclick="selected='+db.users.indexOf(x.u)+';tab=0;render()">'+esc(x.u.name)+'</button>',qty(x.base),qty(x.current.q),qty(x.all),cash(x.gross)])))
  const base=sum(list,x=>x.base),days=columns.map((_,i)=>sum(list,x=>x.u.days?x.u.days[i]:0))
  const dates=[...new Set(db.events.filter(e=>e.q&&e.status==='Confirmado').map(e=>e.date))].sort().reverse()
@@ -652,7 +786,7 @@ function weekly(){
  const removed=boss()?(db.retired?.[start]||[]).map(id=>db.users.find(u=>u.id===id)).filter(Boolean):[]
  const list=team.map(u=>person(u)).join('')+(boss()?person(null):'')+(removed.length?'<h2>Retirados con movimientos</h2><aside>Sus cortes siguen en los totales. Para volver a contar, agrégalos desde Equipo.</aside>'+removed.map(u=>person(u,true)).join(''):'')+(!team.length?'<p>'+(db.teams?'Sin trabajadores registrados para esta quincena.':'Actualiza Finca.gs a 1.7.0 y sincroniza.')+'</p>':'')
  const links=db.calendar?'<label>Quincenas del Excel<select onchange="if(this.value)chooseWeek(\'date\',this.value)"><option value="">Elegir período</option>'+db.calendar.starts.filter((_,i)=>i%2===0).concat(db.manual||[]).map(s=>'<option value="'+s+'" '+(s===start?'selected':'')+'>'+s+' al '+shiftDate(s,12)+'</option>').join('')+'</select></label>':'<nav>'+btn('Por fecha',"chooseWeek(\'date\')",!dated)+btn('Hoja1',"chooseWeek(\'one\')",dated)+'</nav><aside>Configura los lunes de Hoja1 en Fechas de cosecha para consultar el Excel por fecha.</aside>'
- return card('<h2>Quincena de corte</h2>'+(boss()?btn('Recuento rápido','quick()')+btn('Registro de trabajadores','tab=2;render()',true):'')+links+(dated?'<label>Fecha de la quincena<input type=date value="'+start+'" onchange="chooseWeek(\'date\',this.value)"></label><nav>'+btn('Anterior',"chooseWeek(\'date\',shiftDate(weekStart,-7))",true)+btn('Hoy',"chooseWeek(\'date\',day())",true)+btn('Siguiente',"chooseWeek(\'date\',shiftDate(weekStart,"+(dates.length*7)+"))",true)+'</nav>':'')+
+ return card('<h2>Quincena de corte</h2>'+(boss()?btn('Recuento rápido','quick()'):'')+links+(dated?'<label>Fecha de la quincena<input type=date value="'+start+'" onchange="chooseWeek(\'date\',this.value)"></label><nav>'+btn('Anterior',"chooseWeek(\'date\',shiftDate(weekStart,-7))",true)+btn('Hoy',"chooseWeek(\'date\',day())",true)+btn('Siguiente',"chooseWeek(\'date\',shiftDate(weekStart,"+(dates.length*7)+"))",true)+'</nav>':'')+
  (future?'<p role=alert>Hay latas en fechas futuras. Revisa el calendario antes de pagar.</p>':'')+
  totals.map((t,j)=>'<p class=sub14>'+label(j)+'<br><b>'+line(t)+'</b></p>').join('')+
  '<div class=hero><small>TOTAL BRUTO · '+(gap?'SEMANA ENTRE PERÍODOS':'DOS SEMANAS')+'</small><strong>'+cash(combined(totals).c)+'</strong>'+qty(combined(totals).q)+' latas</div>'+listEditor(start)+'<aside>Antes de adelantos y descuentos. Toca un nombre para ver el detalle diario.'+(boss()?' Toca una cantidad editable para corregirla.':'')+'</aside>'+list)
@@ -673,7 +807,7 @@ function editCell(index,i,j=0){
 function deputyPanel(){
  const people=workers()
  const list=people.map(u=>'<div class="entry"><b>'+esc(u.name)+'</b><small>'+u.id+'</small>' +keyControl190(u)+(u.canIssue?btn('Entregar clave temporal','issue('+db.users.indexOf(u)+')',true):'<aside>Clave gestionada por el jefe</aside>')+'</div>').join('')
- const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(updateButton()+btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+handButton()+btn('Sincronizar ahora','flush(true)',true)+'<aside>Escribe el total del día por trabajador. Los cambios se envían al guardar la jornada.</aside>')
+ const body=tab===1?card('<h2>Trabajadores · '+people.length+'</h2><input type=search placeholder="Buscar nombre o usuario" oninput="searchDeputy(this.value)">'+list):tab===2?card(updateButton()+btn('Cambiar mi contraseña','passwordScreen()')+btn('Cerrar sesión','logout()',true)):card('<h2>Recuento de latas</h2><p>Quincena desde '+fortnightStart(day())+'</p>'+btn('Contar y enviar a 26-27','quick()')+handButton()+btn('Sincronizar ahora','flush(true)',true)+'<aside>Escribe el total del día por trabajador.</aside>')
  show('<small>Subjefe · '+esc(session.last)+'</small>'+body+'<nav class="dock sub">'+['Recuento','Registro','Cuenta'].map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>')
 }
 function searchDeputy(value){
@@ -685,7 +819,7 @@ function render(){
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
  const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?reviews196()+handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
- show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.6</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?btn('Nube en pausa · Reanudar','pauseCloud()'):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.7</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?(boss()&&tab===3?'':btn('Nube en pausa · Reanudar','pauseCloud()')):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
  if($('receipt196')||session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return

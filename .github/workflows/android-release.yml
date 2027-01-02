@@ -37,10 +37,10 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows/setup.iss
           if ($LASTEXITCODE) { throw 'Inno Setup' }
           $dest = "$env:LOCALAPPDATA\Programs\Finca Las Vegas"
-          $base = '1.9.5'
-          $hash = 'b9e032c9e5f82355b5fee759a5fa82fd9a1f6ba216943bfcf04bad6534b8a81e'
+          $base = '1.9.6'
+          $hash = '30c4e1bfff340d8a28bf51823690bc1defdbf28197e7528a9b54adaad7b407af'
           if ('${{ inputs.parche_pc }}' -eq 'true') {
-            $base = '1.9.6'
+            $base = '1.9.7'
             $release = Invoke-RestMethod "https://api.github.com/repos/Miguel0708/Finca-Las-Vegas/releases/tags/v$base"
             $digest = ($release.assets | Where-Object name -eq "FincaLasVegas-$base.exe").digest
             if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Falta la suma de comprobación del instalador actual' }
@@ -51,34 +51,34 @@ jobs:
           if ((Get-FileHash dist/previous.exe).Hash -ne $hash) { throw "Descarga de $base" }
           $old = Start-Process dist/previous.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
           if ($old.ExitCode -or !(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith($base)) { throw 'Instalación inicial' }
-          $setup = Start-Process dist/FincaLasVegas-1.9.6.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+          $setup = Start-Process dist/FincaLasVegas-1.9.7.exe -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
           if ($setup.ExitCode -or !(Test-Path "$dest\Finca.exe")) { throw 'install' }
-          if (!(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.6")) { throw 'Versión instalada' }
+          if (!(Get-Item "$dest\Finca.exe").VersionInfo.ProductVersion.StartsWith("1.9.7")) { throw 'Versión instalada' }
           if ((Get-Item "$dest\Finca.exe").VersionInfo.FileVersion -ne (Get-Item "dist/Finca.exe").VersionInfo.FileVersion) { throw 'Revisión del instalador' }
           $check = Start-Process "$dest\Finca.exe" -ArgumentList '--test' -Wait -PassThru
           if ($check.ExitCode) { throw 'installed test' }
           Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait
           if (Test-Path "$dest\Finca.exe") { throw 'uninstall' }
-          if ((Get-FileHash descargas/FincaLasVegas-1.9.6.apk).Hash -ne '2daabed1a5fd412702dc391f9a97515c822019441521746a449414ebd2258d69') { throw 'APK' }
+          if ((Get-FileHash descargas/FincaLasVegas-1.9.7.apk).Hash -ne '8ddfd3c7cdfb904fcca1be953b061ff0a573516898e6dcfa75ac4b7c3d7358b8') { throw 'APK' }
       - name: Conservar el instalador de Windows verificado
         if: inputs.parche_pc
         uses: actions/upload-artifact@v4
         with:
           name: parche-pc
-          path: dist/FincaLasVegas-1.9.6.exe
+          path: dist/FincaLasVegas-1.9.7.exe
           if-no-files-found: error
       - name: Actualizar solamente el instalador de Windows
         if: inputs.parche_pc
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $exe = 'FincaLasVegas-1.9.6.exe'
-          $repo = 'repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.6'
+          $exe = 'FincaLasVegas-1.9.7.exe'
+          $repo = 'repos/Miguel0708/Finca-Las-Vegas/releases/tags/v1.9.7'
           $release = gh api $repo | ConvertFrom-Json
           if (($release.assets | Where-Object name -eq $exe).digest -ne "sha256:$env:BASE_HASH") { throw 'El EXE cambió durante la compilación' }
           $newHash = (Get-FileHash "dist/$exe").Hash.ToLower()
           Write-Host "SHA-256 del instalador de Windows $newHash"
-          gh release upload v1.9.6 "dist/$exe" --clobber
+          gh release upload v1.9.7 "dist/$exe" --clobber
           if ($LASTEXITCODE) { throw 'Error de publicación en GitHub' }
           $updated = gh api $repo | ConvertFrom-Json
           if (($updated.assets | Where-Object name -eq $exe).digest -ne "sha256:$newHash") { throw 'Verifica la descarga del EXE' }
@@ -87,4 +87,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v1.9.6 dist/FincaLasVegas-1.9.6.exe descargas/FincaLasVegas-1.9.6.apk --clobber
+          $draft = gh release view v1.9.7 --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA) { throw 'Revisa el borrador del lanzamiento' }
+          gh release upload v1.9.7 dist/FincaLasVegas-1.9.7.exe descargas/FincaLasVegas-1.9.7.apk

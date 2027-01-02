@@ -266,3 +266,56 @@ d.teams['2027-01-11']=[ana]
 ctx.Utilities.formatDate=()=>'2027-01-11'
 request(ana,'Recarga',1000)
 console.log('OK X por trabajador, entrega única, reordenamiento, importes manuales, cupos y cambio de quincena')
+
+// Recorrido completo de una jornada desde la API hasta una pestaña 26-27 simulada.
+{
+ const day='2027-01-05',store={secret:crypto.randomUUID(),members197:'[]',grid197:JSON.stringify(Array.from({length:44},zero))}
+ const sheet=new Table(197,'Quincena '+start,56)
+ sheet.rows[51][2]='TOTALES'
+ const roster=[{id:'jefe',name:'Jefe',rev:'a'},{id:'cafe001',name:'Ficha previa',rev:'a',hash:'previa'}]
+ const log=[['','jefe','initial','init',JSON.stringify({calendar:d.calendar,users:roster,deputy:{id:'subjefe',rev:'a'},period171:{start,ids:[]}})]]
+ const context={
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>store[k],setProperty:(k,v)=>store[k]=v,setProperties:o=>Object.assign(store,o),deleteProperty:k=>delete store[k]})},
+  SpreadsheetApp:{flush(){},openById:()=>({getSheetByName:()=>({getLastRow:()=>log.length+1,getRange:()=>({getValues:()=>log}),appendRow:r=>log.push(r)})})},
+  Utilities:{formatDate:()=>day,getUuid:crypto.randomUUID,computeHmacSha256Signature:(s,k)=>Array.from(crypto.createHmac('sha256',k).update(s).digest()),base64EncodeWebSafe:v=>Buffer.from(v).toString('base64')}
+ }
+ vm.runInNewContext(fs.readFileSync('Finca.gs','utf8'),context)
+ let syncs=0
+ context.run150=()=>{syncs++;context.syncTeam170({getSheetByName:()=>null},sheet,[],context.state(),start)}
+ const expiry=Date.now()+300000
+ const auth=id=>({id,token:expiry+'.'+vm.runInNewContext("sign('sesion:"+id+":a:"+expiry+"')",context),key:crypto.randomBytes(16).toString('hex')})
+ const newRow=(id,name,q)=>({id,name,q,before:0,temporary:crypto.randomBytes(8).toString('hex'),pass:crypto.randomBytes(32).toString('base64'),price:8500})
+ const r={op:'fast197',...auth('subjefe'),date:day,start,list:[],add:[{id:'cafe001',before:0,q:1.25},newRow('cafe002','Prueba alta',2.75)]}
+ assert.throws(()=>context.api({...r,...auth('cafe001')}),/denegado/)
+ assert.throws(()=>context.api({...r,date:'2027-01-03'}))
+ assert.throws(()=>context.api({...r,add:[...r.add,{id:'cafe001',before:0,q:1}]}))
+ assert.throws(()=>context.api({...r,add:[newRow('cafe002','  FÍCHA  previa ',2)]}),/registrado/)
+ assert.throws(()=>context.api({...r,add:[newRow('cafe002','Invalida',1.2)]}),/cuartos/)
+ assert.equal(log.length,1)
+ assert.equal(syncs,0)
+ const result=context.api(r)
+ assert.equal(result.sheetStatus,'26-27 actualizado')
+ assert.equal(syncs,1)
+ assert.equal(log.length,2)
+ assert.equal(sheet.rows[7][2],'Ficha previa')
+ assert.equal(sheet.rows[8][2],'Prueba alta')
+ assert.equal(sheet.rows[7][13],1.25)
+ assert.equal(sheet.rows[8][13],2.75)
+ assert.equal(sheet.rows[8][5],'')
+ assert.equal(context.state().users[1].hash,'previa')
+ assert.equal(context.reveal190(context.state(),{id:'jefe',target:'cafe002'}).temporary,r.add[1].temporary)
+ assert(!JSON.stringify(log).includes(r.add[1].temporary))
+ assert(!JSON.stringify(result).includes(r.add[1].temporary))
+ context.api(r)
+ assert.equal(log.length,2)
+ assert.equal(context.state().events.length,2)
+ const withList={...r,...auth('jefe'),add:[newRow('cafe003','Tercera ficha',4.5)],list:[{id:'cafe001',q:3,before:1.25,price:8500}]}
+ assert.throws(()=>context.api({...withList,list:[{...withList.list[0],before:0}]}),/cambió/)
+ assert.equal(log.length,2)
+ assert.equal(context.api(withList).sheetStatus,'26-27 actualizado')
+ assert.equal(sheet.rows[7][13],3)
+ assert.equal(sheet.rows[9][13],4.5)
+ assert.equal(context.state().events.length,3)
+ assert.equal(context.state().events.find(e=>e.id==='cafe003').c,38250)
+ console.log('OK alta conjunta, segunda semana, reintento, permisos, claves, duplicados y conflicto sin altas parciales')
+}

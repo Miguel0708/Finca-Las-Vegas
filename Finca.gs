@@ -412,9 +412,50 @@ function change(d,a,r,fromSheet=false){
  }
  check(false)
 }
+// Una jornada, un asiento en Registro y una sola pasada por 26-27.
+function fast197(d,r){
+ const start=active171(d,r.date)
+ check(d.calendar&&validDate(r.date)&&start&&start===active171(d,today())&&start===r.start,'Elige una jornada de la quincena actual')
+ check(Array.isArray(r.add)&&r.add.length&&Array.isArray(r.list)&&r.list.length+r.add.length<=150,'Revisa la jornada. Máximo 150 cambios por envío.')
+ const active=[...d.teams[start]],retired=d.retired[start]||[]
+ const users=[],list=[],fresh=[]
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
+ const names=new Set(d.users.map(u=>normalize(u.name)))
+ for(const row of r.add){
+  let id=row.id
+  if(row.name!==undefined){
+   const name=trim(row.name).replace(/\s+/g,' ')
+   check(!/^[=+@-]/.test(name)&&normalize(name),'Revisa el nombre del trabajador')
+   check(!names.has(normalize(name)),'Nombre ya registrado. Selecciona la ficha existente.')
+   names.add(normalize(name))
+   check(id==='cafe'+String(d.users.length+fresh.length).padStart(3,'0')&&!d.users.some(u=>u.id===id),'El registro cambió. Actualiza la lista y revisa las altas.')
+   check(typeof row.temporary==='string'&&/^[0-9a-f]{16}$/.test(row.temporary))
+   const u={id,name,hash:proof(row.pass),rev:uuid(),temp:true,off:false,periods:[start]}
+   fresh.push(u)
+   users.push(u)
+  }else{
+   const u=d.users.find(v=>v.id===id&&!v.hidden&&/^cafe\d+$/.test(v.id))
+   check(u,'Selecciona un trabajador del registro')
+   // Reincorporar a la planilla no cambia el estado ni la clave de la cuenta.
+   users.push({id,periods:[...new Set([...(u.periods||[]),start])]})
+  }
+  check(!active.includes(id),'Ya está en esta quincena. Revisa la lista.')
+  active.push(id)
+  list.push({id,q:row.q,before:row.before,price:row.price})
+ }
+ const joined={...d,users:[...d.users,...fresh],teams:{...d.teams,[start]:active}}
+ for(const t of r.list){
+  check(d.teams[start].includes(t.id),'La lista cambió. Revisa quién sigue en la quincena.')
+  list.push({id:t.id,q:t.q,before:t.before,price:t.price})
+ }
+ const request={op:'fast',key:r.key,date:r.date,list}
+ const saved=r.id==='subjefe'?deputyChange(joined,request):change(joined,'jefe',request)
+ return {...saved,users,list181:{start,active,retired:retired.filter(id=>!active.includes(id))}}
+}
+
 function api(r){
  const p=props(),a=r.id,admin=a==='jefe'
- check(typeof r.op==='string'&&['review196','hand195','reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
+ check(typeof r.op==='string'&&['fast197','review196','hand195','reveal190','list181','period171','deputy','join','fast','replace','correct','archive','daily','oreado','activate','login','ping','sync','password','batch','issue','edit','toggle','import','record','decide','settings','close'].includes(r.op))
  const d=state()
  check(typeof a==='string'&&/^(jefe|subjefe|cafe\d{3,8})$/.test(a))
  const sub=a==='subjefe'
@@ -436,7 +477,14 @@ function api(r){
   if(!admin&&!sub)check(['sync','password'].includes(r.op)||r.op==='record'&&r.type==='Adelanto','Acceso denegado. El recuento corresponde al jefe y al subjefe.')
   if(r.op==='reveal190')return reveal190(d,r)
   if(r.op!=='sync'&&!d.keys.has(r.key)){
-   if(sub)x=deputyChange(d,r)
+   if(r.op==='fast197'){
+    const first=Array.isArray(r.add)&&r.add.find(t=>t.name!==undefined)
+    if(first&&first.id!=='cafe'+String(d.users.length).padStart(3,'0')){
+     return {error:'Otra persona añadió una ficha. Vuelve a pulsar Guardar jornada para usar el siguiente usuario disponible.',next197:d.users.length}
+    }
+    x=fast197(d,r)
+   }
+   else if(sub)x=deputyChange(d,r)
    else if(r.op==='deputy'){
     check(admin,'Acceso denegado')
     x={deputy:r.disable===true?{off:true,rev:uuid()}:{id:'subjefe',hash:proof(r.pass),rev:uuid(),temp:true,off:false}}
@@ -444,6 +492,7 @@ function api(r){
   }
  }
  if(x){
+  if(r.op==='fast197')check(JSON.stringify(x).length<48000,'Jornada demasiado grande. Guarda en dos partes.')
   check(typeof r.key==='string'&&/^[a-f0-9]{32}$/.test(r.key)&&JSON.stringify(x).length<48000)
   book().getSheetByName('Registro').appendRow([new Date().toISOString(),a,r.op,r.key,JSON.stringify(x)])
   SpreadsheetApp.flush()
@@ -452,7 +501,7 @@ function api(r){
   if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
- if(x&&(r.op==='review196'||r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
+ if((x||r.op==='fast197'&&d.keys.has(r.key))&&(r.op==='fast197'||r.op==='review196'||r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
   try{
    check(d.calendar,'Configura Fechas de cosecha')
    if(x.event?.type==='Adelanto'&&d.manual.length)check(active171(d,x.event.date),'No hay quincena para la fecha de entrega')
@@ -469,9 +518,10 @@ function api(r){
   catch(err){sheetStatus='Revisa 26-27 · '+sheetMessage196(err.message)}
  }
  if(!sheetStatus&&admin&&p.getProperty('error151'))sheetStatus='Revisa 26-27 · '+sheetMessage196(p.getProperty('error151'))
- const v=x||refresh?state():d
+ const v=x||refresh||r.op==='fast197'?state():d
  const out={topups194:true,supervised193:true,rows192:true,vault190:true,manual:v.manual,token:token(u,expiry),id:a,temp:!!u.temp,version:v.version,signal:signal(v,a)}
  if(u.temp)return out
+ if(admin||sub)out.next197=v.users.length
  if(admin||sub)out.desk195=desk195(v,today())
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
  if(admin){out.retired=v.retired;out.review196=pairs196(v)}
@@ -1071,6 +1121,11 @@ function cipher190(user,nonce){
 function save190(r,x){
  const p=props()
  if(r.op==='password'&&/^cafe\d+$/.test(r.id)){p.deleteProperty('temp190.'+r.id);return}
+ if(r.op==='fast197'){
+  const list=r.add.filter(t=>t.name!==undefined)
+  if(list.length)save190({op:'batch',list},{users:x.users.filter(u=>u.temp)})
+  return
+ }
  if(!['batch','issue'].includes(r.op))return
  const values={}
  for(const user of x.users){

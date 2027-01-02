@@ -3,8 +3,8 @@
 <TargetFramework>net8.0-windows</TargetFramework>
 <UseWindowsForms>true</UseWindowsForms>
 <OutputType>WinExe</OutputType>
-<Version>1.9.6</Version>
-<FileVersion>1.9.6.0</FileVersion>
+<Version>1.9.7</Version>
+<FileVersion>1.9.7.0</FileVersion>
 <PublishSingleFile>true</PublishSingleFile>
 <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 <ApplicationIcon>finca.ico</ApplicationIcon>

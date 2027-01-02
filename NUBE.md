@@ -1,3 +1,13 @@
+## 1.9.7 · Añadir trabajadores durante el recuento
+
+1. Haz una copia de seguridad de la base y de 26-27. En la **base privada**, abre **Extensiones → Apps Script**. Sustituye el código por el contenido de [Finca.gs](Finca.gs) y guarda.
+2. En **Implementar → Gestionar implementaciones**, selecciona la aplicación web en uso. Pulsa el lápiz y elige **Nueva versión → Implementar**. Conserva la URL /exec, las propiedades y los activadores. No repitas la activación ni importes el JSON.
+3. Actualiza los dispositivos a la 1.9.7 y pulsa **Sincronizar ahora** en cada uno. El jefe debe tener vinculada la quincena actual en **Ajustes → Quincenas**. En el teléfono, Ajustes está en **Más**.
+4. El jefe puede entrar por **Quincena → Recuento rápido** y el subjefe por **Recuento → Contar y enviar a 26-27**. Elige la fecha antes de escribir. El botón **Añadir trabajador** está al final, incluso con la lista vacía. Solo se ofrecen altas en la quincena actual.
+5. Busca por nombre o usuario. Si la ficha existe, tócala para conservar el historial y la clave. Para una persona nueva, escribe el nombre completo y pulsa **Crear y añadir**. La cuenta nueva recibe una clave temporal disponible después del guardado en Equipo o Registro. Una cuenta desactivada sigue desactivada.
+6. Escribe el total del día en cuartos de lata. Si ya existía un corte, el nuevo total sustituye al anterior. **Quitar** retira una incorporación que aún no se ha guardado. Deja en blanco las filas anteriores que no cambian. El contador incluye solo los campos rellenados.
+7. Pulsa **Guardar jornada** antes de cerrar la app. Se necesita conexión. Los cambios se guardan juntos en la base privada y se intenta sincronizar 26-27. Si aparece **26-27 actualizado**, comprueba la fila y el día en la pestaña de la quincena. Si la base ya guardó la jornada pero la hoja quedó pendiente, revisa el aviso y sincroniza como jefe sin volver a registrarla. Si se perdió la respuesta, reintenta en la misma pantalla sin modificar los valores.
+
 ## 1.9.6 · Revisar adelantos repetidos
 
 1. Haz una copia de seguridad de la planilla y la base privada. En la **base privada**, abre **Extensiones → Apps Script**. Reemplaza el código por [Finca.gs](Finca.gs) y guarda.
