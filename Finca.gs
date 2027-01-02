@@ -32,11 +32,86 @@ function addMember170(d,start,id){
  const team=d.teams[start]||(d.teams[start]=[])
  if(!team.includes(id))team.push(id)
 }
+// Un cambio explícito cubre solo la quincena manual activa. Nunca se deduce
+// una tarifa de una fila al vincular, importar o sincronizar por primera vez.
+function currentCuts200(d,start){
+ const end=date130(start,14)
+ return d.events.filter(e=>e.type==='Corte'&&e.status==='Confirmado'&&e.date>=start&&e.date<end)
+}
+function checkRate200(d,rate){
+ const {start,before,price}=rate
+ check(start&&active171(d,today())===start,'Sincroniza la quincena actual')
+ check(Number.isSafeInteger(price)&&price>0&&price<=1e9,'Tarifa inválida')
+ check(!d.closes.some(c=>c.start<date130(start,14)&&c.end>=start),'Hay una planilla cerrada en esta quincena')
+ check(currentCuts200(d,start).every(e=>e.price===before&&Math.round(e.q*price)<=1e9),'Revisa los cortes con tarifas diferentes o importes fuera de límite')
+}
+function range200(sh,rate,applied=false){
+ const {start,price,before,sheet}=rate
+ check(sh&&props().getProperty('period'+sh.getSheetId())===start,'Vincula la quincena actual')
+ const range=sh.getRange(8,22,capacity192(sh),1)
+ const cells=range.getValues()
+ check(range.getFormulas().every(([f])=>!f),'Hay fórmulas en V. No se reemplazaron.')
+ check(cells.every(([v],i)=>v===price/100&&(applied||sheet&&i===0)||!(sheet&&i===0)&&(v===before/100||v==='')),'Revisa las tarifas en V. Usa solo V8 para cambiar el precio general.')
+ return range
+}
+function rateSheet200(start){
+ return SpreadsheetApp.openById(props().getProperty('source130')).getSheetByName('Quincena '+start)
+}
+function applyRate200(sh,d){
+ const rate=d.rate200
+ if(!rate||rate.start!==active171(d,today()))return
+ const p=props(),key='applied200.'+sh.getSheetId()
+ if(p.getProperty(key)===rate.key)return
+ checkRate200(d,{...rate,before:rate.price})
+ const range=range200(sh,rate,true)
+ range.setValue(rate.price/100)
+ SpreadsheetApp.flush()
+ check(range.getValues().every(([v])=>v===rate.price/100),'Verifica la columna V')
+ p.setProperty(key,rate.key)
+}
+function editRate200(e){
+ const lock=LockService.getScriptLock();lock.waitLock(25000)
+ try{
+  const sh=e.range.getSheet(),start=sh.getName().slice(9),d=state()
+  if(start!==active171(d,today()))return
+  const price=Math.round(Number(e.value)*100),before=d.cfg.price
+  if(price===before)return
+  check(Number(e.oldValue)===before/100&&Number(e.value)===price/100,'V8 cambió o tiene más de dos decimales. Comprueba la tarifa anterior.')
+  const rate200={start,before,price,sheet:true,key:uuid()}
+  checkRate200(d,rate200)
+  range200(sh,rate200)
+  const x={cfg:{...d.cfg,price},rate200}
+  book().getSheetByName('Registro').appendRow([new Date().toISOString(),'26-27','settings',rate200.key,JSON.stringify(x)])
+  SpreadsheetApp.flush()
+  applyRate200(sh,state())
+ }catch(err){props().setProperty('error151',String(err.message).slice(0,180));throw err}
+ finally{lock.releaseLock()}
+}
+function detail200(d,x){
+ const money=c=>'C$ '+(c/100).toFixed(2)
+ if(x.cfg){
+  const info=[]
+  if(x.cfg.price!==d.cfg.price)info.push('Precio por lata · '+money(d.cfg.price)+' → '+money(x.cfg.price)+(x.rate200?' · Desde '+x.rate200.start:''))
+  for(const [k,title] of [['min','Mínimo'],['max','Máximo'],['limit','Límite']]){
+   const f=k==='limit'?String:money
+   if(x.cfg[k]!==d.cfg[k])info.push(title+' · '+f(d.cfg[k])+' → '+f(x.cfg[k]))
+  }
+  return info.join(' · ')
+ }
+ if(x.period171)return 'Inicio · '+x.period171.start
+ if(x.list181)return x.list181.start+' · '+x.list181.active.length+' en la lista'
+ if(x.close)return x.close.start+' al '+x.close.end
+ const list=x.event?[x.event]:x.events||[]
+ const rows=list.map(e=>e.type==='Corte'?e.id+' · '+e.date+' · '+(x.before!=null?x.before+' → ':'')+e.q+' latas':e.id+' · '+(e.kind||e.type)+' · '+money(e.c)+' · '+e.status)
+ return rows.join('\n')
+}
+
 function state(){
  const sheet=book().getSheetByName('Registro'),n=sheet.getLastRow()-1
  const d={retired:{},manual:[],teams:{},lots:{},users:[],events:[],closes:[],audit:[],keys:new Set(),cfg:{price:8500,min:100,max:50000,limit:2,review:true},version:n}
  for(const [time,actor,op,key,json] of n?sheet.getRange(2,1,n,5).getValues():[]){
   const x=JSON.parse(json)
+  const detail=detail200(d,x)
   d.keys.add(key)
   if(x.period171){
    const {start,ids}=x.period171
@@ -69,9 +144,16 @@ function state(){
   if(x.events)d.events.unshift(...x.events)
   if(x.lot)d.lots[x.lot.ref]=x.lot.qq
   if(x.event){const e=d.events.find(v=>v.key===x.event.key);if(e)Object.assign(e,x.event);else d.events.unshift(x.event)}
+  if(x.rate200){
+   d.rate200=x.rate200
+   for(const e of currentCuts200(d,x.rate200.start)){
+    e.price=x.rate200.price
+    e.c=Math.round(e.q*e.price)
+   }
+  }
   if(x.cfg)d.cfg=x.cfg
   if(x.close)d.closes.unshift(x.close)
-  d.audit.unshift({time:String(time),actor,op,kind:x.event?x.event.type:'',target:x.events?x.events.map(e=>e.id).join(', '):x.lot?x.lot.ref:x.event?x.event.id:x.users?x.users.map(u=>u.id).join(', '):'',key})
+  d.audit.unshift({detail,time:String(time),actor,op,kind:x.event?x.event.type:'',target:x.events?x.events.map(e=>e.id).join(', '):x.lot?x.lot.ref:x.event?x.event.id:x.users?x.users.map(u=>u.id).join(', '):'',key})
  }
  return d
 }
@@ -387,7 +469,18 @@ function change(d,a,r,fromSheet=false){
  if(r.op==='settings'){
   const {price,min,max,limit}=r
   check(money(price)&&money(min)&&money(max)&&min<=max&&Number.isInteger(limit)&&limit>=0&&limit<=100)
-  return {cfg:{price,min,max,limit,review:true}}
+  const result={cfg:{price,min,max,limit,review:true}}
+  const start=active171(d,now)||''
+  if(price!==cfg.price){
+   check(r.priceBefore===cfg.price&&r.rateStart===start,'Actualiza la app y sincroniza antes de cambiar la tarifa')
+   if(start){
+    const rate={start,price,before:cfg.price,key:r.key}
+    checkRate200(d,rate)
+    range200(rateSheet200(start),rate)
+    result.rate200=rate
+   }
+  }
+  return result
  }
  if(r.op==='decide'){
   const e=d.events.find(v=>v.key===r.ref)
@@ -501,6 +594,10 @@ function api(r){
   if(r.op==='password')u=sub?x.deputy:x.users[0]
  }
  let sheetStatus=''
+ if(x?.rate200){
+  try{applyRate200(rateSheet200(x.rate200.start),state());sheetStatus='Tarifa actualizada en 26-27'}
+  catch(err){sheetStatus='Tarifa guardada · V pendiente · '+sheetMessage196(err.message)}
+ }
  if((x||r.op==='fast197'&&d.keys.has(r.key))&&(r.op==='fast197'||r.op==='review196'||r.op==='list181'||r.op==='fast'||r.op==='join'||r.op==='issue'&&!r.target||r.op==='correct'||r.op==='daily'||['Corte','Adelanto'].includes(x.event?.type)&&x.event.status==='Confirmado')){
   try{
    check(d.calendar,'Configura Fechas de cosecha')
@@ -524,7 +621,7 @@ function api(r){
  if(admin||sub)out.next197=v.users.length
  if(admin||sub)out.desk195=desk195(v,today())
  out.teams=admin||sub?v.teams:Object.fromEntries(Object.entries(v.teams).filter(([s,ids])=>ids.includes(a)).map(([s])=>[s,[a]]))
- if(admin){out.retired=v.retired;out.review196=pairs196(v)}
+ if(admin){out.rateSync200=true;out.retired=v.retired;out.review196=pairs196(v)}
  if(!admin&&!sub)for(const [s,ids] of Object.entries(v.retired))if(ids.includes(a))out.teams[s]=[a]
  if(sub){
   const users=[{id:a,name:'Subjefe'},...ordered130(v).filter(z=>z.id!=='jefe').map(({id,name,position,periods,days,hash,temp,off})=>({id,name,position,periods,days,temp:!!temp,enabled:!!hash,off:!!off,canIssue:!hash||!!temp&&!off}))]
@@ -602,7 +699,10 @@ function run150(){
    for(const start of d.manual){
     const sh=ss.getSheetByName('Quincena '+start)
     if(!sh||p.getProperty('period'+sh.getSheetId())!==start){issues.push('Falta vincular Quincena '+start);continue}
-    try{syncTeam170(ss,sh,users,d,start)}catch(e){issues.push(e.message)}
+    try{
+     if(start===active171(d,today()))applyRate200(sh,d)
+     syncTeam170(ss,sh,users,d,start)
+    }catch(e){issues.push(e.message)}
    }
    if(!d.manual.length&&today()>=date130(anchor,14))issues.push('Elige el inicio en Ajustes → Quincenas')
   }
@@ -828,6 +928,7 @@ function editar151(e){
  if(!e||!e.range||e.source.getId()!==props().getProperty('source130'))return
  const r=e.range,name=r.getSheet().getName()
  const overlaps=(a,b)=>r.getColumn()<=b&&r.getLastColumn()>=a
+ if(name.startsWith('Quincena ')&&r.getRow()===8&&r.getLastRow()===8&&r.getColumn()===22&&r.getLastColumn()===22)return editRate200(e)
  if(/^Semana /.test(name)){
   if(r.getLastRow()<2||r.getRow()>44||!overlaps(3,8))return
  }else{

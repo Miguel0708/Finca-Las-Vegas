@@ -35,7 +35,8 @@ class Program {
  static string TextOf(string name){using var r=new StreamReader(Resource(name));return r.ReadToEnd();}
  [STAThread] static void Main(string[] args){
   if(args.Length>0&&args[0]=="--test"){
-   if(!Updates.Newer("v1.9.7",new Version("1.9.6.0"))||Updates.Newer("v1.9.7",typeof(Updates).Assembly.GetName().Version))Environment.Exit(3);
+   if(!Updates.Patch("v2.0.0",new Version("2.0.0.0"),1,0)||Updates.Patch("v2.0.0",new Version("2.0.0.0"),1,1)||Updates.Patch("v1.9.7",new Version("2.0.0.0"),10,0))Environment.Exit(4);
+   if(!Updates.Newer("v2.0.0",new Version("1.9.7.0"))||Updates.Newer("v2.0.0",typeof(Updates).Assembly.GetName().Version))Environment.Exit(3);
    if(!Updates.Newer("v1.10.0",new Version("1.9.1"))||Updates.Newer("v1.9.1",new Version("1.9.1.0"))||Updates.Newer("v2.0.0-beta",new Version("1.9.1")))Environment.Exit(2);
    foreach(var n in new[]{"index.html","cloud.js","desktop.css","intro.js","desktop.js","grano.png"})Resource(n).Dispose();
    if(new Vault().Hash("test","salt")!="4Evvwv0jaRGHFI8H9POutCAIaxPrs0P7GMfArMRG/OA=")Environment.Exit(1);
@@ -45,7 +46,7 @@ class Program {
   if(!first){MessageBox.Show("Finca Las Vegas ya está abierta.");return;}
   ApplicationConfiguration.Initialize();
   Directory.CreateDirectory(Vault.dir);
-  var form=new Form{Text="Finca Las Vegas · 1.9.7",WindowState=FormWindowState.Maximized,MinimumSize=new System.Drawing.Size(900,620),Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)};
+  var form=new Form{Text="Finca Las Vegas · 2.0.0",WindowState=FormWindowState.Maximized,MinimumSize=new System.Drawing.Size(900,620),Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)};
   var view=new WebView2{Dock=DockStyle.Fill};
   form.Controls.Add(view);
   using var tray=new NotifyIcon{Icon=form.Icon,Visible=true,Text="Finca Las Vegas"};
@@ -73,7 +74,8 @@ class Program {
      if(e.Source!=home+"index.html")return;
      var msg=e.TryGetWebMessageAsString();
      if(msg=="print"){web.ShowPrintUI();return;}
-     if(msg=="updates"){await Updates.Check(form,true);return;}
+     if(msg=="installUpdate"||msg=="laterUpdate"){Updates.Choice(msg=="installUpdate");return;}
+     if(msg=="updates"){await Updates.Check(form,web,true);return;}
      if(msg.StartsWith("notice:")){tray.ShowBalloonTip(5000,form.Text,msg.Substring(7),ToolTipIcon.Info);return;}
      if(!msg.StartsWith("call:"))return;
      string result;
@@ -90,7 +92,7 @@ class Program {
      if(!form.IsDisposed)web.PostWebMessageAsString(result);
     };
     web.Navigate(home+"index.html");
-    await Updates.Check(form,false);
+    await Updates.Check(form,web,false);
    }catch(Exception ex){MessageBox.Show("Comprueba Microsoft Edge WebView2 y tu perfil de Windows.\n"+ex.Message);form.Close();}
   };
   Application.Run(form);

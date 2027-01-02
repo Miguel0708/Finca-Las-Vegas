@@ -92,7 +92,7 @@ function clean197(name){
 function additions197(date){
  const start=activeStart(date)
  if(!start||start!==activeStart(day()))return '<aside>Solo se pueden añadir trabajadores en la quincena actual. Comprueba el inicio en Ajustes.</aside>'
- if(!Number.isInteger(db.next197))return '<aside>Para añadir trabajadores aquí, actualiza Finca.gs a 1.9.7 en la base privada y sincroniza.</aside>'
+ if(!Number.isInteger(db.next197))return '<aside>Para añadir trabajadores aquí, actualiza Finca.gs a 2.0.0 en la base privada y sincroniza.</aside>'
  return '<div id="added197"></div><section id="panel197">'+
   '<button class="alt" id="open197" onclick="open197()">＋ Añadir trabajador</button>'+
   '<div id="search197" hidden><label>Nombre o usuario<input id="query197" type="search" autocomplete="off" maxlength="140" placeholder="Buscar o escribir nombre nuevo" oninput="matches197();draftCount()"></label>'+
@@ -475,7 +475,7 @@ function manualPanel(){
 }
 function settings(){
  const deputy=card('<h2>Subjefe</h2><p>Recuento de latas, adelantos presenciales, registro de trabajadores y entrega de claves temporales.</p>'+(db.deputyActive===undefined?'Actualiza Finca.gs a 1.6.0':btn(db.deputyActive?'Renovar clave de subjefe':'Crear acceso de subjefe','manageDeputy()')+(db.deputyActive?btn('Desactivar acceso','manageDeputy(true)',true):'')))
- return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata nueva','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Efectivo y otros motivos por quincena · 0 desactiva todos los adelantos','number',db.limit,'1')+'<aside>Hasta 4 recargas por trabajador y quincena.</aside>'+btn('Guardar ajustes','configure()')+(Phone.desktop?'':btn('Activar avisos locales','Phone.enable()',true)))
+ return manualPanel()+deputy+card('<h2>Condiciones</h2>'+field('price','C$ por lata','number',db.price/100)+field('min','Adelanto mínimo · C$','number',db.min/100)+field('max','Adelanto máximo · C$','number',db.max/100)+field('limit','Efectivo y otros motivos por quincena · 0 desactiva todos los adelantos','number',db.limit,'1')+'<aside>Hasta 4 recargas por trabajador y quincena.</aside>'+btn('Guardar ajustes','configure()')+(Phone.desktop?'':btn('Activar avisos locales','Phone.enable()',true)))
 }
 function feed(a){
  return a.map(e=>{
@@ -559,7 +559,7 @@ function receive(raw){
 }
 function login(setup=false){
  screen='login';harvestPeriod='';harvestView='cut';weekMode='date';weekStart='';tab=0;selected=-1
- show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 1.9.7 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
+ show(card('<h2>'+(setup?'Activar al jefe · '+adminLogin:'Acceso a la finca')+'</h2>'+(setup?field('url','URL de Google Apps Script · /exec')+field('code','Código privado de activación','password'):field('user','Usuario'))+field('pass',setup?'Nueva contraseña de jefe · mínimo 10 caracteres':'Contraseña','password')+btn(setup?'Activar':'Iniciar sesión','enter('+setup+')')+btn(setup?'Volver':'Primera activación del jefe','login('+!setup+')',true))+cloudPanel()+'<aside>Versión 2.0.0 · La primera conexión requiere internet. El jefe recibe el código en Google Sheets.</aside>'+(Phone.read()!=='null'?btn('Abrir versión local anterior','legacy()',true):''))
 }
 function updateButton(){
  return btn('Buscar actualizaciones','Phone.updates()',true)
@@ -650,7 +650,12 @@ function edit(i){let u=db.users[i],name=prompt('Nombre completo',u.name);if(name
 function toggle(i){send({op:'toggle',target:db.users[i].id})}
 function configure(){
  let [price,min,max]=['price','min','max'].map(k=>Math.round(Number(val(k))*100))
- send({op:'settings',price,min,max,limit:Number(val('limit')),review:true})
+ const rateStart=activeStart(day())||''
+ const payload={op:'settings',price,min,max,limit:Number(val('limit')),review:true,priceBefore:db.price,rateStart}
+ if(price===db.price)return send(payload)
+ if(!db.rateSync200)return issue196('Actualiza Finca.gs a 2.0.0 y sincroniza antes de cambiar la tarifa.')
+ if(!Number.isSafeInteger(price)||price<=0)return issue196('Escribe un precio válido por lata.')
+ confirm196({title:'Cambiar precio por lata',caption:rateStart?'Se actualizará la columna V y se recalcularán todos los cortes de la quincena iniciada el '+rateStart+'.':'Sin quincena activa. La tarifa se usará para los próximos cortes.',info:[['Actual',cash(db.price)],['Nuevo',cash(price)]],warning:'Las quincenas anteriores se conservan.',ok:'Aplicar tarifa'},()=>send(payload))
 }
 function confirm196({title,person,amount,caption,info,ok,warning},act){
  if(pending||$('receipt196'))return
@@ -709,7 +714,7 @@ function handButton(){
 function openHand(){
  if(!boss()&&db.id!=='subjefe')return
  const d=db.desk195
- if(!d?.revision)return issue196('Actualiza Finca.gs a 1.9.7 y sincroniza antes de registrar entregas.')
+ if(!d?.revision)return issue196('Actualiza Finca.gs a 2.0.0 y sincroniza antes de registrar entregas.')
  if(!d.start||d.date!==day())return issue196('Sincroniza y verifica que el jefe haya iniciado la quincena actual.')
  if(!d.limit)return issue196('Los adelantos están desactivados en Ajustes.')
  const people=periodWorkers(d.start).filter(u=>d.people[u.id])
@@ -1107,11 +1112,11 @@ function render(){
  for(const x of queued())if(x.type==='Corte')x.error='Corte antiguo sin reenviar · '+x.date+' · '+qty(Number(x.q))+' latas. Verifica con el jefe antes de descartarlo.'
  if(db.id==='subjefe')return deputyPanel()
  const labels=boss()?['Resumen','Revisar','Equipo','Ajustes','Planillas','Cosecha','Quincena']:['Resumen','Adelantos','Planillas','Quincena']
- const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+card('<h2>Auditoría</h2>'+db.audit.map(a=>'<p>'+esc(a.time)+' · '+a.actor+' · '+esc(a.op)+' '+esc(a.target)+'</p>').join('')):boss()?reviews196()+handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
- show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 1.9.7</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?(boss()&&tab===3?'':btn('Nube en pausa · Reanudar','pauseCloud()')):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+countPanel()+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
+ const body=tab===labels.length-1?weekly():boss()&&tab===5?harvest():tab===(boss()?4:2)?payroll():tab===0?dashboard():tab===2?team():tab===3?cloudPanel()+settings()+btn('Cambiar mi contraseña','passwordScreen()',true)+audit200():boss()?reviews196()+handButton()+feed(db.events.filter(e=>['Pendiente','Aprobado'].includes(e.status))):advancePanel()
+ show((boss()&&!db.desk195?.revision?'<article role="alert"><b>Actualiza Finca.gs a 2.0.0</b><p>Publica el nuevo script para registrar adelantos presenciales en la columna X. Después pulsa Sincronizar ahora.</p></article>':'')+'<small>'+(boss()?adminLogin+' · Jefe':esc(me.name)+' · '+me.id)+'</small><aside>Última conexión · '+esc(session.last)+'</aside>'+(session.paused?(boss()&&tab===3?'':btn('Nube en pausa · Reanudar','pauseCloud()')):btn('Sincronizar ahora','flush(true)',true))+(!boss()&&tab===0?updateButton():'')+queued().map(x=>card(x.type+' · '+cash(x.c)+' · '+esc(x.error||'Por enviar')+(x.error?btn('Descartar','discard('+session.queue.indexOf(x)+')',true):''))).join('')+countPanel()+'<nav class=dock>'+labels.map((l,i)=>btn(l,'tab='+i+';render()',i!==tab)).join('')+'</nav>'+body+btn('Cerrar sesión','logout()',true))
 }
 function auto(){
- if($('receipt196')||session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
+ if($('upgrade200')||$('receipt196')||session.paused||!db||db.temp||pending||screen!=='main'||document.hidden||/INPUT|SELECT/.test(document.activeElement.tagName)||document.querySelector('details[open]:not(.picker14)'))return
  if(navigator.onLine===false)return
  if(queued().some(x=>!x.error&&x.type==='Adelanto')||myCounts().some(c=>c.state==='ready'))flush()
  else if(![...document.querySelectorAll('input')].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked))send({op:'sync'},null,true)
@@ -1147,4 +1152,84 @@ function revealKey190(i){
   panel.lastElementChild.onclick=hide
   document.body.append(panel);panel.showModal()
  })
+}
+
+// El puente conserva la URL y la suma. La vista solo devuelve la decisión.
+window.fincaUpdate=function(data){
+ let box=$('upgrade200')
+ if(data.state==='progress'){
+  if(!box)return
+  const n=Math.max(0,Math.min(100,data.pct))
+  box.querySelector('progress').value=n
+  $('progress200').textContent=n===100?'Verificando descarga…':'Descargando · '+n+' %'
+  return
+ }
+ if(box){box.close();box.remove()}
+ if(data.state==='close')return
+ const offer=data.state==='offer',busy=data.state==='search'
+ const title=offer?(data.patch?'Parche disponible':'Nueva versión disponible'):busy?'Buscando novedades…':data.state==='ok'?'Estás al día':'No se pudo actualizar'
+ box=document.createElement('dialog')
+ box.id='upgrade200'
+ box.setAttribute('aria-labelledby','headline200')
+ box.innerHTML='<div class="canopy"><img src="grano.png" alt=""><div><small>FINCA LAS VEGAS</small><h2 id="headline200">'+title+'</h2></div></div><div class="inside200"></div>'
+ const body=box.lastChild
+ const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;body.append(el);return el}
+ const close=()=>{box.close();box.remove()}
+ let locked=false
+ const later=()=>{if(locked)return;close();if(offer)Phone.updateChoice(false)}
+ box.oncancel=e=>{e.preventDefault();later()}
+ if(offer){
+  const strip=add('div','')
+  strip.className='meta200'
+  strip.innerHTML='<b></b><span></span>'
+  strip.firstChild.textContent=data.patch?'v'+data.version+' · Parche '+(data.platform==='Windows'?data.revision:data.revision%100):'v'+data.current+'  →  v'+data.version
+  strip.lastChild.textContent=data.platform+' · '+(data.size/1048576).toFixed(1)+' MB'
+  const lines=data.notes.split(/\r?\n/).map(s=>s.trim().replace(/^[-*#• ]+/,'').replace(/\*\*/g,'')).filter(Boolean)
+  if(lines.length){
+   add('h3','Qué cambia')
+   const list=add('ul','')
+   for(const s of lines.slice(0,6)){const item=document.createElement('li');item.textContent=s;list.append(item)}
+  }
+  add('p','Guarda tus cambios antes de actualizar. '+(data.platform==='Windows'?'La aplicación se cerrará y volverá a abrirse.':'El teléfono te pedirá confirmar la instalación.'))
+  const actions=add('div','')
+  actions.className='actions200'
+  actions.innerHTML='<button>Más tarde</button><button>Actualizar ahora</button>'
+  actions.firstChild.onclick=later
+  actions.lastChild.onclick=()=>{
+   if(locked)return
+   locked=true
+   actions.remove()
+   add('b','Preparando descarga…').id='progress200'
+   const bar=add('progress','')
+   bar.max=100
+   bar.setAttribute('aria-label','Descarga de la actualización')
+   box.scrollTop=box.scrollHeight
+   Phone.updateChoice(true)
+  }
+ }else{
+  add('p',data.message||'Consultando la última versión estable.')
+  if(!busy)add('button','Entendido').onclick=close
+  else add('progress','').setAttribute('aria-label','Buscando versiones')
+ }
+ document.body.append(box)
+ box.showModal()
+}
+
+function audit200(){
+ return card('<h2>Auditoría</h2><small>Últimos 100 movimientos · Hora de Nicaragua</small><label>Buscar trabajador, usuario o acción<input type="search" id="find200" oninput="filter200()"></label><label>Fecha del movimiento<input type="date" id="date200" oninput="filter200()"></label>'+btn('Limpiar filtros',"clear200()",true)+'<div id="log200">'+records200()+'</div>')
+}
+function clear200(){$('find200').value=$('date200').value='';filter200()}
+function filter200(){$('log200').innerHTML=records200(val('find200'),val('date200'))}
+function records200(query='',date=''){
+ const names={fast197:'Recuento rápido',fast:'Recuento rápido',review196:'Revisión de adelanto',hand195:'Adelanto presencial',list181:'Lista de la quincena',period171:'Inicio de quincena',deputy:'Acceso del subjefe',join:'Alta en quincena',replace:'Reemplazo de cosecha',correct:'Corrección de latas',archive:'Archivo',daily:'Jornada',oreado:'Café oreado',activate:'Activación',password:'Cambio de clave',batch:'Registro en grupo',issue:'Entrega de clave',edit:'Edición de ficha',toggle:'Estado de cuenta',import:'Importación',record:'Registro',decide:'Revisión',settings:'Condiciones',close:'Cierre de planilla',sheet:'Edición en 26-27'}
+ const who=id=>id==='jefe'?'Jefe':id==='subjefe'?'Subjefe':db.users.find(u=>u.id===id)?.name||id
+ const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ return (db.audit||[]).map(a=>{
+  const t=Date.parse(a.time),time=isNaN(t)?a.time:new Date(t-21600000).toISOString().slice(0,16).replace('T',' · ')
+  const label=names[a.op]||a.op,actor=who(a.actor)
+  const detail=String(a.detail||a.target||'').replace(/cafe\d+/g,id=>who(id)+' ('+id+')')
+  if(date&&!time.startsWith(date)||!clean([label,actor,a.actor,a.target,detail].join(' ')).includes(clean(query)))return ''
+  const lines=detail.split('\n')
+  return '<div style="padding:14px 0;border-bottom:1px solid #d5e2db"><small>'+esc(time)+' · '+esc(actor)+'</small><b>'+esc(label)+'</b>'+(lines.length>1?'<details><summary>'+lines.length+' movimientos</summary>'+lines.map(l=>'<p>'+esc(l)+'</p>').join('')+'</details>':'<div>'+esc(detail)+'</div>')+'</div>'
+ }).join('')||'<p>Sin movimientos para estos filtros.</p>'
 }

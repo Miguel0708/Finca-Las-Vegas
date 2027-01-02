@@ -22,7 +22,7 @@ public class Main extends Activity{
  if(b==null)w.postDelayed(new Runnable(){public void run(){checkUpdate(false);}},3500);
  }
  @Override public void onBackPressed(){
-  w.evaluateJavascript("(function(){var m=document.getElementById('phoneMenu');if(m&&m.open){m.close();return true}return false})()",new ValueCallback<String>(){
+  w.evaluateJavascript("(function(){var u=document.getElementById('upgrade200');if(u){u.dispatchEvent(new Event('cancel'));return true}var m=document.getElementById('phoneMenu');if(m&&m.open){m.close();return true}return false})()",new ValueCallback<String>(){
    public void onReceiveValue(String result){if(!"true".equals(result)&&!isFinishing()&&!isDestroyed())Main.super.onBackPressed();}
   });
  }
@@ -117,6 +117,24 @@ public class Main extends Activity{
   public int update(android.net.Uri u,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}
  }
  boolean checking;
+ Runnable pendingUpdate;
+ void updateView(String state,String message){
+  if(isDestroyed()||isFinishing())return;
+  w.evaluateJavascript("window.fincaUpdate({state:"+JSONObject.quote(state)+",message:"+JSONObject.quote(message)+"})",null);
+ }
+ @JavascriptInterface public void updateChoice(final boolean accept){
+  runOnUiThread(new Runnable(){public void run(){
+   Runnable task=pendingUpdate;
+   pendingUpdate=null;
+   if(task!=null){checking=false;if(accept)task.run();}
+  }});
+ }
+ static int patchCode(String label){
+  int at=label.lastIndexOf(" · r");
+  if(at<0)return 0;
+  String value=label.substring(at+4);
+  return value.matches("[0-9]{1,9}")?Integer.parseInt(value):0;
+ }
  void toastUpdate(String msg){android.widget.Toast.makeText(this,msg,1).show();}
  @JavascriptInterface public void updates(){runOnUiThread(new Runnable(){public void run(){checkUpdate(true);}});}
  static InputStream github(String url)throws Exception{
@@ -133,16 +151,17 @@ public class Main extends Activity{
  }
  void checkUpdate(final boolean manual){
   if(isDestroyed()||isFinishing())return;
-  if(checking){if(manual)toastUpdate("Ya hay una búsqueda en curso.");return;}
-  checking=true;if(manual)toastUpdate("Buscando actualizaciones…");
+  if(checking)return;
+  checking=true;if(manual)updateView("search","Buscando versiones estables y parches para Android.");
   new Thread(new Runnable(){public void run(){
    try(InputStream in=github("https://api.github.com/repos/"+repo+"/releases/latest")){
     ByteArrayOutputStream data=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
     while((n=in.read(buf))!=-1){data.write(buf,0,n);if(data.size()>1000000)throw new IOException();}
     JSONObject release=new JSONObject(data.toString("UTF-8"));
-    final String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+    final android.content.pm.PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),0);
+    final String current=installed.versionName;
     final String version=release.getString("tag_name").replaceFirst("^v","");
-    if(release.getBoolean("draft")||release.getBoolean("prerelease")||!newer(version,current)){
+    if(release.getBoolean("draft")||release.getBoolean("prerelease")||(!newer(version,current)&&!version.equals(current))){
      finishCheck(manual?"Ya tienes la versión más reciente.":"");return;
     }
     JSONArray assets=release.getJSONArray("assets");
@@ -150,24 +169,27 @@ public class Main extends Activity{
     for(int i=0;i<assets.length();i++){
      JSONObject item=assets.getJSONObject(i);
      if(!name.equals(item.getString("name")))continue;
+     final int revision=patchCode(item.optString("label",""));
+     final boolean patch=version.equals(current);
+     if(patch&&revision<=installed.versionCode){finishCheck(manual?"Android · Versión "+current+" con los últimos parches.":"");return;}
      final String hash=item.getString("digest"),notes=release.optString("body","");
      final int size=item.getInt("size");
      if(!hash.matches("sha256:[a-f0-9]{64}")||size<=0||size>150000000)throw new IOException();
+     final String payload=new JSONObject().put("state","offer").put("current",current).put("version",version).put("size",size)
+      .put("revision",revision).put("patch",patch).put("platform","Android").put("notes",notes.substring(0,Math.min(notes.length(),800))).toString();
      runOnUiThread(new Runnable(){public void run(){
-      checking=false;if(isDestroyed()||isFinishing()||!hasWindowFocus())return;
-      new AlertDialog.Builder(Main.this).setTitle("Actualizar a "+version).setMessage("Versión instalada "+current+"\n\n"+notes.substring(0,Math.min(notes.length(),500))+"\n\nGuarda tus cambios antes de actualizar.")
-       .setNegativeButton("Más tarde",null).setPositiveButton("Actualizar ahora",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int which){downloadUpdate("https://github.com/"+repo+"/releases/download/v"+version+"/"+name,hash,size);}}).show();
+      if(isDestroyed()||isFinishing())return;
+      pendingUpdate=new Runnable(){public void run(){downloadUpdate("https://github.com/"+repo+"/releases/download/v"+version+"/"+name,hash,size,version,revision);}};
+      w.evaluateJavascript("window.fincaUpdate("+payload+");true",new ValueCallback<String>(){public void onReceiveValue(String result){if(!"true".equals(result))updateChoice(false);}});
      }});return;
     }
     throw new IOException();
    }catch(Exception e){finishCheck(manual?"No se pudo comprobar la versión. Intenta más tarde.":"");}
   }}).start();
  }
- void finishCheck(final String msg){runOnUiThread(new Runnable(){public void run(){checking=false;if(!msg.isEmpty())toastUpdate(msg);}});}
- void downloadUpdate(final String url,final String hash,final int size){
+ void finishCheck(final String msg){runOnUiThread(new Runnable(){public void run(){checking=false;if(!msg.isEmpty())updateView(msg.startsWith("No se")?"error":"ok",msg);}});}
+ void downloadUpdate(final String url,final String hash,final int size,final String version,final int revision){
   checking=true;
-  final ProgressDialog progress=new ProgressDialog(this);progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-  progress.setTitle("Descargando actualización");progress.setCancelable(false);progress.setMax(100);progress.show();
   new Thread(new Runnable(){public void run(){
    boolean ok=false;
    try{
@@ -179,17 +201,17 @@ public class Main extends Activity{
      while((n=in.read(buf))!=-1){
       total+=n;if(total>size)throw new IOException();out.write(buf,0,n);md.update(buf,0,n);
       final int pct=(int)(100L*total/size);
-      if(pct!=last){last=pct;runOnUiThread(new Runnable(){public void run(){progress.setProgress(pct);}});}
+      if(pct!=last){last=pct;runOnUiThread(new Runnable(){public void run(){if(!isDestroyed())w.evaluateJavascript("window.fincaUpdate({state:'progress',pct:"+pct+"})",null);}});}
      }
     }
     android.content.pm.PackageInfo info=getPackageManager().getPackageArchiveInfo(part.getPath(),64);
     android.content.pm.PackageInfo old=getPackageManager().getPackageInfo(getPackageName(),64);
-    ok=total==size&&hash.equals("sha256:"+String.format("%064x",new java.math.BigInteger(1,md.digest())))&&info!=null&&getPackageName().equals(info.packageName)&&info.versionCode>old.versionCode&&info.signatures!=null&&Arrays.equals(info.signatures,old.signatures)&&part.renameTo(apk(Main.this));
+    ok=total==size&&hash.equals("sha256:"+String.format("%064x",new java.math.BigInteger(1,md.digest())))&&info!=null&&getPackageName().equals(info.packageName)&&version.equals(info.versionName)&&(revision==0||info.versionCode==revision)&&info.versionCode>old.versionCode&&info.signatures!=null&&Arrays.equals(info.signatures,old.signatures)&&part.renameTo(apk(Main.this));
    }catch(Exception ignored){}
    final boolean valid=ok;
    runOnUiThread(new Runnable(){public void run(){
-    checking=false;if(isDestroyed()||isFinishing())return;progress.dismiss();
-    if(valid)installUpdate();else toastUpdate("Descarga incompleta o no verificada. Intenta de nuevo.");
+    checking=false;if(isDestroyed()||isFinishing())return;updateView("close","");
+    if(valid)installUpdate();else updateView("error","Descarga incompleta o no verificada. Intenta de nuevo.");
    }});
   }}).start();
  }

@@ -1,3 +1,15 @@
+## 2.0.0 · Precio por lata y auditoría
+
+1. Guarda un respaldo de la base privada y de 26-27. Abre **la base privada → Extensiones → Apps Script**, reemplaza el código por [Finca.gs](Finca.gs) y guarda.
+2. Ve a **Implementar → Gestionar implementaciones → lápiz → Nueva versión → Implementar**. Conserva la misma aplicación web y URL. No repitas la activación ni la importación.
+3. Recarga la base privada. En **Finca → Activar lectura al editar 26-27**, habilita el activador si aún no lo tienes. En la app, pulsa **Sincronizar ahora**. Limita los permisos de edición de 26-27 a personas autorizadas para cambiar salarios.
+4. El jefe puede cambiar **Ajustes → Condiciones → C$ por lata**. Revisa el precio anterior, el nuevo y el inicio de la quincena antes de confirmar. Se actualiza V desde la fila 8 hasta la fila anterior a TOTALES. Si no hay quincena manual activa, solo se cambia el valor para los próximos cortes.
+5. Para cambiar el precio desde 26-27 edita **únicamente V8** de la pestaña **Quincena AAAA-MM-DD** activa, con un número positivo de hasta dos decimales. V7 es el encabezado. Espera a que el valor se replique antes de hacer otro cambio. El pegado en varias celdas y las ediciones de otras filas no fijan una tarifa general.
+
+**El cambio recalcula todos los cortes confirmados de esa quincena y establece la tarifa para los próximos cortes.** No modifica los adelantos, las fechas anteriores ni las planillas cerradas. Instalar el script no cambia la tarifa. Si hay una planilla cerrada, diferentes precios, fórmulas en V o un cambio simultáneo, comprueba la planilla y el estado de la sincronización antes de liquidar. Una edición manual rechazada puede permanecer en V8. Restablece el precio que figura en la app y revisa las diferencias antes de repetirla.
+
+En **Ajustes → Auditoría** el jefe puede consultar los últimos 100 movimientos por fecha de registro en Nicaragua, usuario, nombre o acción. Los avisos de versión y parches funcionan sin actualizar la nube.
+
 ## 1.9.7 · Añadir trabajadores durante el recuento
 
 1. Haz una copia de seguridad de la base y de 26-27. En la **base privada**, abre **Extensiones → Apps Script**. Sustituye el código por el contenido de [Finca.gs](Finca.gs) y guarda.

@@ -98,5 +98,26 @@ progress{accent-color:#8a1e3b}
 #root .season article{padding-inline:0;border:0;box-shadow:none}
 @media(min-width:850px){.cutTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,1fr);align-items:end;gap:22px}#root #cutPeriod{margin-bottom:0}.cutWeeks{gap:20px}}
 @media print{.cutSwitch button[aria-pressed=false]{display:none}.cutWeeks{grid-template-columns:1fr 1fr}.cutWeek,.cutDay{break-inside:avoid}.cutSwitch [aria-pressed=true]{display:block!important}}
+#upgrade200{width:min(472px,93vw);max-width:93vw;max-height:90vh;max-height:90dvh;border:0;border-radius:24px;padding:0;margin:auto;overflow:auto;background:#fffdf8;color:#163e34;font:15px/1.46 system-ui,sans-serif;box-shadow:0 26px 85px #061e1a55;overscroll-behavior:contain}
+#upgrade200::backdrop{background:#091e1bd1;backdrop-filter:blur(5px)}
+#upgrade200 .canopy{padding:25px 5%;display:flex;align-items:center;gap:16px;color:#fffaf0;background:repeating-radial-gradient(circle at 112% -28%,transparent 0 12px,#fff5bc11 13px 14px),linear-gradient(120deg,#10382e,#13604b)}
+#upgrade200 .canopy img{width:68px;height:68px;object-fit:contain;border-radius:50%;background:#fff7de;padding:5px;box-shadow:0 0 0 3px #edc18477}
+#upgrade200 h2{font:bold clamp(22px,6vw,28px)/1.1 Georgia,serif;color:inherit;letter-spacing:-.6px;margin:6px 0 0}
+#upgrade200 small{color:#ffd293;font:700 10px system-ui;letter-spacing:2px}
+#upgrade200 .inside200{padding:5.5%;text-align:left}
+#upgrade200 .meta200,#upgrade200 .actions200{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#upgrade200 .meta200{font-size:13px;color:#596d65}
+#upgrade200 .meta200 b{background:#e3f1e9;color:#11513c;padding:6px 11px;border-radius:12px}
+#upgrade200 h3{font:700 17px system-ui;margin:20px 0 10px;color:#153e32}
+#upgrade200 ul{margin:0;padding:0;list-style:none;max-height:33vh;overflow:auto}
+#upgrade200 li{position:relative;padding:0 0 10px 20px;overflow-wrap:anywhere}
+#upgrade200 li:before{content:"";position:absolute;left:2px;top:6px;width:8px;height:11px;transform:rotate(32deg);background:linear-gradient(90deg,#931d40 42%,#f3d2ac 42% 56%,#931d40 56%);border-radius:50%}
+#upgrade200 p{font-size:13px;color:#54635a;margin:6px 0 20px}
+#upgrade200 button{flex:1.5 1 140px;border-radius:14px;border:none;background:#901737;color:white;min-height:48px;cursor:pointer;padding:12px 10px;margin:0;font:700 15px system-ui;transition:filter .18s,transform .18s}
+#upgrade200 .actions200 button:first-child{flex:1 1 105px;color:#174a3b;background:#e8efe9}
+#upgrade200 button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+#upgrade200 button:focus-visible{outline:2px solid #e9b46a;outline-offset:2px}
+#upgrade200 progress{display:block;width:100%;height:12px;border:0;accent-color:#901737;margin:10px 0}
+@media(prefers-reduced-motion:no-preference){#upgrade200[open]{animation:rise200 .24s ease-out}@keyframes rise200{from{opacity:.15;transform:translateY(14px) scale(.97)}}}
 </style><header><img src=grano.png alt="Finca Las Vegas"><div><small>COSECHA · NICARAGUA</small><h1>Finca Las Vegas</h1></div></header><div id=status></div><main id=root></main>
 <script src="intro.js"></script><script src="cloud.js"></script></html>

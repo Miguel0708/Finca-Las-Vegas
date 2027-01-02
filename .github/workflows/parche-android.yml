@@ -1,4 +1,4 @@
-name: Verificar parche de Android 1.9.7
+name: Verificar parche de Android 2.0.0
 on:
   workflow_dispatch:
   workflow_call:
@@ -33,19 +33,21 @@ jobs:
           timeout 160 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           sleep 8
           adb shell input keyevent 82
-          git show e4fcccbee942726e4a99984c870ed8df98e0e1c2:descargas/FincaLasVegas-1.9.7.apk > /tmp/anterior.apk
-          echo 'cc6c640ea2f98c6180a27e495d36eba4a38e03efa30cd56a131faad7cfd40cb5  /tmp/anterior.apk' | sha256sum -c -
+          curl -fsSL https://github.com/Miguel0708/Finca-Las-Vegas/releases/download/v2.0.0/FincaLasVegas-2.0.0.apk -o /tmp/anterior.apk
+          digest=$(curl -fsSL https://api.github.com/repos/Miguel0708/Finca-Las-Vegas/releases/tags/v2.0.0 | jq -r '.assets[]|select(.name=="FincaLasVegas-2.0.0.apk")|.digest')
+          test "sha256:$(sha256sum /tmp/anterior.apk | cut -d' ' -f1)" = "$digest"
+          code=$(grep -oP 'android:versionCode="\K[0-9]+' AndroidManifest.xml)
           adb install /tmp/anterior.apk
-          adb install -r descargas/FincaLasVegas-1.9.7.apk
+          adb install -r descargas/FincaLasVegas-2.0.0.apk
           adb shell dumpsys package ni.lasvegas.cosecha > /tmp/paquete
-          grep -F 'versionCode=10910' /tmp/paquete
-          grep -F 'versionName=1.9.7' /tmp/paquete
+          grep -F "versionCode=$code" /tmp/paquete
+          grep -F 'versionName=2.0.0' /tmp/paquete
           adb shell am start -W -n ni.lasvegas.cosecha/.Main
           sleep 7
           for i in {1..10}; do
             adb shell uiautomator dump /sdcard/main.xml || continue
             if adb shell cat /sdcard/main.xml | grep -F 'Acceso a la finca' > /dev/null; then
-              echo 'Parche instalado sobre Android 1.9.7 y acceso visible'
+              echo 'Parche instalado sobre Android 2.0.0 y acceso visible'
               exit 0
             fi
             sleep 2

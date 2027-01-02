@@ -319,3 +319,46 @@ console.log('OK X por trabajador, entrega única, reordenamiento, importes manua
  assert.equal(context.state().events.find(e=>e.id==='cafe003').c,38250)
  console.log('OK alta conjunta, segunda semana, reintento, permisos, claves, duplicados y conflicto sin altas parciales')
 }
+
+// La quincena abierta es la única que puede cambiar de precio.
+{
+ const sh=new Table(200,'Quincena '+start,88),log=[]
+ sh.rows[87][2]='TOTALES'
+ sh.getRange(8,22,80,1).setValue(85)
+ const prop={source130:'source',period200:start,book:'private'}
+ const logBook={getSheetByName:()=>({getLastRow:()=>log.length+1,getRange:()=>({getValues:()=>log}),appendRow:r=>log.push(r)})}
+ const context={Utilities:{getUuid:()=>crypto.randomUUID(),formatDate:()=>'2027-01-05'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>prop[k],setProperty:(k,v)=>prop[k]=v})},
+  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+  SpreadsheetApp:{flush(){},openById:k=>k==='source'?{getSheetByName:()=>sh}:logBook}}
+ vm.runInNewContext(fs.readFileSync('Finca.gs','utf8'),context)
+ const push=x=>log.push(['2027-01-05T11:00:00Z','jefe','settings','test',JSON.stringify(x)])
+ const cut={id:'cafe001',q:1.25,c:10625,price:8500,date:start,status:'Confirmado',type:'Corte'}
+ push({period171:{start,ids:[cut.id]},events:[cut,{...cut,date:'2026-12-18'},{...cut,type:'Adelanto',c:50000}]})
+ const r={op:'settings',price:8000,priceBefore:8500,rateStart:start,min:100,max:50000,limit:2,key:'0001'}
+ const save=()=>context.change(context.state(),'jefe',r)
+ assert.throws(()=>context.change(context.state(),'subjefe',r))
+ assert.throws(()=>context.change(context.state(),'jefe',{...r,rateStart:'2026-12-14'}))
+ sh.rows[22][21]='=85'
+ assert.throws(save,/fórmulas/)
+ sh.rows[22][21]=75
+ assert.throws(save,/tarifas/)
+ sh.rows[22][21]=85
+ push(save())
+ context.applyRate200(sh,context.state())
+ assert.equal(sh.rows[86][21],80)
+ assert.equal(sh.rows[87][21],'')
+ assert.deepEqual(Array.from(context.state().events,v=>v.c),[10000,10625,50000])
+ assert.match(context.state().audit[0].detail,/85.00 → C\$ 80.00/)
+ const edit={value:'82',oldValue:'80',source:{getId:()=>'source'},range:{getSheet:()=>sh,getRow:()=>8,getLastRow:()=>8,getColumn:()=>22,getLastColumn:()=>22}}
+ sh.rows[7][21]=82
+ context.editar151(edit)
+ context.editar151(edit)
+ assert.equal(log.length,3)
+ assert.equal(context.state().cfg.price,8200)
+ assert.deepEqual(Array.from(context.state().events,v=>v.c),[10250,10625,50000])
+ assert.equal(sh.rows[86][21],82)
+ assert.throws(save,/sincroniza/)
+ push({close:{start,end:'2027-01-10'}})
+ assert.throws(()=>context.change(context.state(),'jefe',{...r,priceBefore:8200}),/cerrada/)
+ console.log('OK tarifas en ambos sentidos, 80 filas, auditoría, cierres e históricos intactos')
+}

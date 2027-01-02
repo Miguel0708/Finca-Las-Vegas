@@ -17,7 +17,7 @@
   configureUrl:url=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(url)&&(!state.url||state.url===url)&&persist(url,state.cache||'null'),
   replaceAddress:(url,cache)=>addressResult(persist(url,cache)),
   call:body=>state.url?post('call:'+body):receive('{"error":"Guarda primero la URL en Nube."}'),
-  printPage:()=>post('print'),updates:()=>post('updates'),notice:text=>post('notice:'+text),
+  printPage:()=>post('print'),updates:()=>post('updates'),updateChoice:yes=>post(yes?'installUpdate':'laterUpdate'),notice:text=>post('notice:'+text),
   choose(){
    const input=document.createElement('input')
    input.type='file';input.accept='.json'
